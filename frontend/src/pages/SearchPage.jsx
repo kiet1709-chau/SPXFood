@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router';
 import { fetchFoods } from '../services/api';
 import { useCart } from '../context/CartContext';
 
-const CATEGORIES = ['All', 'Pizza', 'Burger', 'Noodle', 'Rice', 'Sushi', 'Salad', 'Drink', 'Dessert'];
+const CATEGORIES = ['All', 'Bún', 'Cơm', 'Món Nước', 'Bánh Mì', 'Thức Uống'];
 
 export default function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -88,7 +88,7 @@ export default function SearchPage() {
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Tìm món ăn (ví dụ: Pizza, Burger, Noodle, Salad...)"
+                placeholder="Tìm món ăn (ví dụ: Bún, Cơm, Món Nước, Bánh Mì...)"
                 className="w-full rounded-full border border-emerald-200 bg-white px-4 py-2.5 pr-10 text-sm shadow-sm focus:border-[#246B4B] focus:outline-none"
               />
               {query && (
@@ -168,8 +168,8 @@ export default function SearchPage() {
             <div className="rounded-2xl border border-dashed border-gray-200 bg-white p-10 text-center">
               <p className="font-semibold text-gray-700">Không tìm thấy món ăn nào khớp với bộ lọc</p>
               <p className="mt-1 text-sm text-gray-500">
-                Hãy thử từ khóa khác như <span className="font-medium text-[#246B4B]">Pizza</span>,{' '}
-                <span className="font-medium text-[#246B4B]">Burger</span> hoặc chọn danh mục{' '}
+                Hãy thử từ khóa khác như <span className="font-medium text-[#246B4B]">Bún</span>,{' '}
+                <span className="font-medium text-[#246B4B]">Cơm</span> hoặc chọn danh mục{' '}
                 <span className="font-medium text-[#246B4B]">Tất cả</span>.
               </p>
             </div>

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { fetchFoods, fetchRestaurants } from '../services/api';
 import { useCart } from '../context/CartContext';
 
-const FOOD_CATEGORIES = ['All', 'Pizza', 'Burger', 'Noodle', 'Dessert', 'Salad', 'Sushi', 'Drink'];
+const FOOD_CATEGORIES = ['All', 'Bún', 'Cơm', 'Món Nước', 'Bánh Mì', 'Thức Uống'];
 const ORDER_MODES = ['Delivery', 'Pick Up', 'Dine'];
 const PAYMENT_TABS = [
   { id: 'COD', label: 'Cash' },
@@ -159,7 +159,7 @@ export default function RestaurantsPage() {
                         : 'bg-white text-gray-600 hover:bg-emerald-50 hover:text-[#246B4B]'
                     }`}
                   >
-                    {cat}
+                    {cat === 'All' ? 'Tất cả' : cat}
                   </button>
                 );
               })}

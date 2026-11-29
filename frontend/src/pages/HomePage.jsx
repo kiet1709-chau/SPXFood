@@ -5,36 +5,24 @@ import { useCart } from "../context/CartContext";
 
 const CATEGORIES = [
   {
-    name: "Pizza",
-    image: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=200&q=80"
+    name: "Bún",
+    image: "https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=200&q=80"
   },
   {
-    name: "Burger",
-    image: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=200&q=80"
-  },
-  {
-    name: "Noodle",
-    image: "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=200&q=80"
-  },
-  {
-    name: "Rice",
+    name: "Cơm",
     image: "https://images.unsplash.com/photo-1512058564366-18510be2db19?w=200&q=80"
   },
   {
-    name: "Sushi",
-    image: "https://images.unsplash.com/photo-1579871494447-9811cf80d66c?w=200&q=80"
+    name: "Món Nước",
+    image: "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=200&q=80"
   },
   {
-    name: "Salad",
-    image: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=200&q=80"
+    name: "Bánh Mì",
+    image: "https://images.unsplash.com/photo-1600688640154-9619e002df30?w=200&q=80"
   },
   {
-    name: "Drink",
+    name: "Thức Uống",
     image: "https://images.unsplash.com/photo-1544145945-f90425340c7e?w=200&q=80"
-  },
-  {
-    name: "Dessert",
-    image: "https://images.unsplash.com/photo-1551024601-bec78aea704b?w=200&q=80"
   }
 ];
 
@@ -49,7 +37,7 @@ const WHY_CHOOSE_SPXFOOD = [
   },
   {
     title: "Đáp ứng mọi nhu cầu",
-    desc: "Từ Pizza, Burger, Sushi đến Cơm, Mì, Salad thanh đạm hay Đồ uống tráng miệng — thực đơn đa dạng luôn sẵn sàng chiều lòng mọi khẩu vị."
+    desc: "Từ Bún, Cơm, Món Nước đến Bánh Mì nóng giòn hay Thức Uống giải nhiệt — thực đơn đa dạng luôn sẵn sàng chiều lòng mọi khẩu vị."
   },
   {
     title: "Thanh toán dễ dàng",
@@ -123,7 +111,7 @@ export default function HomePage() {
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4 md:grid-cols-8">
+          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-5">
             {CATEGORIES.map((cat) => {
               const active = selectedCategory === cat.name;
               return (
