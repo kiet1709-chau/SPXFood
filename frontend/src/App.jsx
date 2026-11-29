@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router";
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router";
 import { Toaster } from "sonner";
 
 // Context giỏ hàng
@@ -23,13 +23,18 @@ import UnauthorizedPage from "@/pages/UnauthorizedPage";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import RoleRoute from "@/components/auth/RoleRoute";
 
+// Restaurant (Thành viên 2)
+import RestaurantLayout from "@/components/restaurant/RestaurantLayout";
+import RestaurantProfilePage from "@/pages/restaurant/RestaurantProfilePage";
+import RestaurantMenuPage from "@/pages/restaurant/RestaurantMenuPage";
+import RestaurantOrdersPage from "@/pages/restaurant/RestaurantOrdersPage";
+
 // Admin
 import AdminLayout from "@/components/admin/AdminLayout";
 import AdminDashboard from "@/pages/admin/AdminDashboard";
 
-import { useNavigate } from "react-router";
 import { useAuthStore } from "@/stores/useAuthStore";
-// Trang tạm cho chức năng chưa hoàn thiện
+
 const RolePlaceholderPage = ({ title }) => {
   return (
     <div className="rounded-2xl border bg-white p-8 shadow-sm">
@@ -87,7 +92,7 @@ function App() {
         />
         <DevLogoutButton />
         <Routes>
-          {/* Trang công khai - Khách chưa đăng nhập vẫn truy cập được */}
+          {/* Trang công khai */}
           <Route path="/" element={<HomePage />} />
           <Route path="/restaurants" element={<RestaurantsPage />} />
           <Route path="/restaurants/:id/menu" element={<MenuPage />} />
@@ -102,8 +107,6 @@ function App() {
             path="/reset-password/:token"
             element={<ResetPasswordPage />}
           />
-
-          {/* Trang không có quyền truy cập */}
           <Route path="/unauthorized" element={<UnauthorizedPage />} />
 
           {/* Các trang yêu cầu đăng nhập */}
@@ -111,17 +114,16 @@ function App() {
             {/* CUSTOMER */}
             <Route element={<RoleRoute allowedRoles={["CUSTOMER"]} />}>
               <Route path="/customer" element={<HomePage />} />
-
-              {/* Thanh toán yêu cầu đăng nhập */}
               <Route path="/checkout" element={<CheckoutPage />} />
             </Route>
 
-            {/* RESTAURANT */}
+            {/* RESTAURANT - Thành viên 2 */}
             <Route element={<RoleRoute allowedRoles={["RESTAURANT"]} />}>
-              <Route
-                path="/restaurant"
-                element={<RolePlaceholderPage title="Trang nhà hàng" />}
-              />
+              <Route path="/restaurant" element={<RestaurantLayout />}>
+                <Route index element={<RestaurantProfilePage />} />
+                <Route path="menu" element={<RestaurantMenuPage />} />
+                <Route path="orders" element={<RestaurantOrdersPage />} />
+              </Route>
             </Route>
 
             {/* DRIVER */}
@@ -136,22 +138,18 @@ function App() {
             <Route element={<RoleRoute allowedRoles={["ADMIN"]} />}>
               <Route path="/admin" element={<AdminLayout />}>
                 <Route index element={<AdminDashboard />} />
-
                 <Route
                   path="users"
                   element={<AdminPlaceholderPage title="Quản lý tài khoản" />}
                 />
-
                 <Route
                   path="restaurants"
                   element={<AdminPlaceholderPage title="Quản lý nhà hàng" />}
                 />
-
                 <Route
                   path="drivers"
                   element={<AdminPlaceholderPage title="Quản lý tài xế" />}
                 />
-
                 <Route
                   path="orders"
                   element={<AdminPlaceholderPage title="Quản lý đơn hàng" />}
@@ -160,7 +158,6 @@ function App() {
             </Route>
           </Route>
 
-          {/* Trang không tồn tại */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

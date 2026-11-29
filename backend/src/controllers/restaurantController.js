@@ -1,22 +1,117 @@
-import Restaurant from '../models/Restaurant.js';
+import Restaurant from "../models/Restaurant.js";
 
+// [PUBLIC - TV1] Lấy danh sách nhà hàng
 export const getRestaurants = async (req, res) => {
   try {
-    const { q = '', category = '' } = req.query;
+    const { q = "", category = "" } = req.query;
     const filter = {};
     if (q.trim()) {
       filter.$or = [
-        { name: { $regex: q.trim(), $options: 'i' } },
-        { address: { $regex: q.trim(), $options: 'i' } }
+        { name: { $regex: q.trim(), $options: "i" } },
+        { address: { $regex: q.trim(), $options: "i" } },
       ];
     }
-    if (category && category !== 'All') {
-      filter.category = { $regex: `^${category}$`, $options: 'i' };
+    if (category && category !== "All") {
+      filter.category = { $regex: `^${category}$`, $options: "i" };
     }
 
     const docs = await Restaurant.find(filter);
     const data = docs.map((d) => ({ ...d.toObject(), id: d._id }));
     res.json({ success: true, data });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// [RESTAURANT - TV2] Lấy thông tin nhà hàng của chủ quán đang đăng nhập
+export const getMyRestaurant = async (req, res) => {
+  try {
+    const restaurant = await Restaurant.findOne({ ownerId: req.user._id });
+    if (!restaurant) {
+      return res.status(404).json({
+        success: false,
+        message: "Bạn chưa đăng ký thông tin nhà hàng.",
+      });
+    }
+    res.json({ success: true, data: restaurant });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// [RESTAURANT - TV2] Tạo hồ sơ nhà hàng mới
+export const createRestaurant = async (req, res) => {
+  try {
+    const existing = await Restaurant.findOne({ ownerId: req.user._id });
+    if (existing) {
+      return res.status(400).json({
+        success: false,
+        message: "Tài khoản này đã sở hữu một nhà hàng.",
+      });
+    }
+
+    const { name, description, category, address, phone, email, logo, coverImage, deliveryTime } = req.body;
+    if (!name || !category || !address) {
+      return res.status(400).json({
+        success: false,
+        message: "Vui lòng nhập đầy đủ Tên quán, Danh mục chính và Địa chỉ.",
+      });
+    }
+
+    const created = await Restaurant.create({
+      ownerId: req.user._id,
+      name,
+      description,
+      category,
+      address,
+      phone,
+      email,
+      logo,
+      coverImage,
+      deliveryTime: deliveryTime || "20-30 phút",
+    });
+
+    res.status(201).json({ success: true, data: created });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// [RESTAURANT - TV2] Cập nhật thông tin nhà hàng
+export const updateRestaurant = async (req, res) => {
+  try {
+    const restaurant = await Restaurant.findOne({ ownerId: req.user._id });
+    if (!restaurant) {
+      return res.status(404).json({ success: false, message: "Không tìm thấy nhà hàng." });
+    }
+
+    const allowedFields = [
+      "name",
+      "description",
+      "category",
+      "address",
+      "phone",
+      "email",
+      "logo",
+      "coverImage",
+      "deliveryTime",
+      "isActive",
+    ];
+
+    allowedFields.forEach((field) => {
+      if (req.body[field] !== undefined) {
+        restaurant[field] = req.body[field];
+      }
+    });
+
+    // Nếu quán từng bị từ chối và chủ quán cập nhật lại hồ sơ -> chuyển về PENDING để Admin duyệt lại
+    if (restaurant.approvalStatus === "REJECTED") {
+      restaurant.approvalStatus = "PENDING";
+      restaurant.rejectionReason = "";
+    }
+
+    await restaurant.save();
+    res.json({ success: true, data: restaurant });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
