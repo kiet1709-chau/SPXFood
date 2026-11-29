@@ -1,13 +1,69 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { fetchFoods } from '../services/api';
-import { useCart } from '../context/CartContext';
+import { useEffect, useState } from "react";
+import { Link } from "react-router";
+import { fetchFoods } from "../services/api";
+import { useCart } from "../context/CartContext";
 
-const CATEGORIES = ['Pizza', 'Burger', 'Noodle', 'Rice', 'Sushi', 'Salad', 'Drink', 'Dessert'];
+const CATEGORIES = [
+  {
+    name: "Pizza",
+    image: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=200&q=80"
+  },
+  {
+    name: "Burger",
+    image: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=200&q=80"
+  },
+  {
+    name: "Noodle",
+    image: "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=200&q=80"
+  },
+  {
+    name: "Rice",
+    image: "https://images.unsplash.com/photo-1512058564366-18510be2db19?w=200&q=80"
+  },
+  {
+    name: "Sushi",
+    image: "https://images.unsplash.com/photo-1579871494447-9811cf80d66c?w=200&q=80"
+  },
+  {
+    name: "Salad",
+    image: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=200&q=80"
+  },
+  {
+    name: "Drink",
+    image: "https://images.unsplash.com/photo-1544145945-f90425340c7e?w=200&q=80"
+  },
+  {
+    name: "Dessert",
+    image: "https://images.unsplash.com/photo-1551024601-bec78aea704b?w=200&q=80"
+  }
+];
+
+const WHY_CHOOSE_SPXFOOD = [
+  {
+    title: "Nhanh nhất",
+    desc: "SPXFood kết nối trực tiếp với bếp nhà hàng và đội ngũ giao hàng tốc hành, đảm bảo món ăn luôn nóng hổi khi đến tay bạn."
+  },
+  {
+    title: "Dễ dàng nhất",
+    desc: "Chỉ với vài cú nhấp chuột trên website SPXFood, bạn đã có thể tìm kiếm thực đơn, chọn món và đặt đơn ngay lập tức mà không cần thao tác rườm rà."
+  },
+  {
+    title: "Đáp ứng mọi nhu cầu",
+    desc: "Từ Pizza, Burger, Sushi đến Cơm, Mì, Salad thanh đạm hay Đồ uống tráng miệng — thực đơn đa dạng luôn sẵn sàng chiều lòng mọi khẩu vị."
+  },
+  {
+    title: "Thanh toán dễ dàng",
+    desc: "Giao và nhận đồ ăn linh hoạt với nhiều hình thức thanh toán tiện lợi: Tiền mặt (COD), Chuyển khoản VietQR hoặc Ví điện tử (MoMo / ZaloPay)."
+  },
+  {
+    title: "Nhiều ưu đãi hơn",
+    desc: "Tự động miễn phí giao hàng cho các đơn từ 100.000đ cùng nhiều chương trình giảm giá hấp dẫn từ hệ thống nhà hàng đối tác SPXFood."
+  }
+];
 
 export default function HomePage() {
   const [foods, setFoods] = useState([]);
-  const [selectedCategory, setSelectedCategory] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState("");
   const [favorites, setFavorites] = useState({});
   const { addItem } = useCart();
 
@@ -22,8 +78,8 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F9FBFA] text-gray-900">
-      <main className="mx-auto max-w-7xl space-y-10 px-4 py-6 sm:px-6">
+    <div className="min-h-screen bg-transparent text-gray-900">
+      <main className="mx-auto max-w-7xl space-y-12 px-4 py-6 sm:px-6 pb-16">
         {/* Hero Banner */}
         <section className="flex flex-col justify-between gap-6 rounded-3xl bg-gradient-to-r from-[#E6F3EC] to-[#D5ECE0] p-8 md:flex-row md:items-center">
           <div className="max-w-lg space-y-4">
@@ -47,7 +103,7 @@ export default function HomePage() {
           />
         </section>
 
-        {/* Browse by Category */}
+        {/* Browse by Category có hình ảnh minh họa */}
         <section className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="border-l-4 border-[#246B4B] pl-3 text-xl font-bold text-gray-800">
@@ -55,7 +111,7 @@ export default function HomePage() {
             </h2>
             {selectedCategory ? (
               <button
-                onClick={() => setSelectedCategory('')}
+                onClick={() => setSelectedCategory("")}
                 className="text-sm font-semibold text-[#246B4B] hover:underline"
               >
                 Clear filter ({selectedCategory})
@@ -66,20 +122,32 @@ export default function HomePage() {
               </Link>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-8">
+
+          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4 md:grid-cols-8">
             {CATEGORIES.map((cat) => {
-              const active = selectedCategory === cat;
+              const active = selectedCategory === cat.name;
               return (
                 <button
-                  key={cat}
-                  onClick={() => setSelectedCategory(active ? '' : cat)}
-                  className={`rounded-2xl border p-3.5 text-center text-sm font-semibold transition ${
+                  key={cat.name}
+                  onClick={() => setSelectedCategory(active ? "" : cat.name)}
+                  className={`group flex flex-col items-center justify-center rounded-2xl border p-3.5 text-center transition ${
                     active
-                      ? 'border-[#246B4B] bg-[#246B4B] text-white shadow-sm'
-                      : 'border-gray-100 bg-white text-gray-700 hover:border-emerald-200 hover:bg-emerald-50'
+                      ? "border-[#246B4B] bg-[#246B4B] text-white shadow-md"
+                      : "border-gray-100 bg-white text-gray-700 shadow-sm hover:-translate-y-0.5 hover:border-emerald-200 hover:bg-emerald-50/60"
                   }`}
                 >
-                  {cat}
+                  <div
+                    className={`mb-2.5 h-14 w-14 overflow-hidden rounded-full border-2 shadow-sm transition ${
+                      active ? "border-white" : "border-emerald-50 group-hover:border-emerald-200"
+                    }`}
+                  >
+                    <img
+                      src={cat.image}
+                      alt={cat.name}
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-110"
+                    />
+                  </div>
+                  <span className="text-sm font-bold">{cat.name}</span>
                 </button>
               );
             })}
@@ -117,14 +185,14 @@ export default function HomePage() {
                         onClick={() => toggleFavorite(id)}
                         className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-gray-500 shadow-sm hover:text-red-500"
                       >
-                        {favorites[id] ? '♥' : '♡'}
+                        {favorites[id] ? "♥" : "♡"}
                       </button>
                     </div>
 
                     <div className="flex items-start justify-between gap-2">
                       <h3 className="font-bold text-gray-900">{food.name}</h3>
                       <span className="shrink-0 text-sm font-extrabold text-[#246B4B]">
-                        {Number(food.price).toLocaleString('vi-VN')}đ
+                        {Number(food.price).toLocaleString("vi-VN")}đ
                       </span>
                     </div>
                     <p className="mt-1 line-clamp-2 text-xs text-gray-500">{food.desc}</p>
@@ -144,6 +212,45 @@ export default function HomePage() {
                 </div>
               );
             })}
+          </div>
+        </section>
+
+        {/* ==================== PHẦN GIỚI THIỆU & CÂU HỎI THƯỜNG GẶP CUỐI TRANG ==================== */}
+        <section className="space-y-10 rounded-3xl border border-gray-100 bg-white p-6 sm:p-10 shadow-sm">
+          {/* Khối 1: Vì sao bạn nên Order trên SPXFood? */}
+          <div className="space-y-5">
+            <h2 className="text-2xl font-extrabold text-gray-900 sm:text-3xl">
+              Vì sao bạn nên Order trên <span className="text-[#246B4B]">SPXFood</span>?
+            </h2>
+
+            <ul className="space-y-3.5 text-sm sm:text-base text-gray-700 leading-relaxed">
+              {WHY_CHOOSE_SPXFOOD.map((item) => (
+                <li key={item.title} className="flex items-start gap-3">
+                  <span className="mt-1 shrink-0 font-bold text-[#246B4B]">✓</span>
+                  <p>
+                    <strong className="font-bold text-gray-900">{item.title}</strong> - {item.desc}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <hr className="border-gray-100" />
+
+          {/* Khối 2: Những câu hỏi thường gặp */}
+          <div className="space-y-4">
+            <h2 className="text-2xl font-extrabold text-gray-900 sm:text-3xl">
+              Những câu hỏi thường gặp
+            </h2>
+
+            <div className="space-y-2.5 pt-1">
+              <h3 className="text-lg font-bold text-[#246B4B]">
+                SPXFood là gì?
+              </h3>
+              <p className="text-sm sm:text-base text-gray-600 leading-relaxed">
+                <strong>SPXFood</strong> là nền tảng đặt đồ ăn trực tuyến và giao hàng nhanh tiện lợi, giúp kết nối thực khách với hàng loạt nhà hàng và quán ăn chất lượng. Chúng tôi sắp xếp khoa học tất cả các món ăn, danh mục ẩm thực và thực đơn yêu thích của bạn để việc tìm kiếm và đặt món diễn ra nhanh chóng nhất có thể. Chỉ với vài thao tác đơn giản trên <strong>SPXFood</strong>, bạn đã có thể thưởng thức trọn vẹn từ bữa sáng năng lượng, bữa trưa văn phòng đến những món ăn vặt và tráng miệng hấp dẫn được giao tận nơi.
+              </p>
+            </div>
           </div>
         </section>
       </main>

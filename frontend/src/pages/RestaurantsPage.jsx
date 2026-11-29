@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { fetchFoods, fetchRestaurants } from '../services/api';
 import { useCart } from '../context/CartContext';
 
@@ -58,7 +58,7 @@ export default function RestaurantsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F7F6] text-gray-900">
+    <div className="min-h-screen bg-transparent text-gray-900">
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12">
         {/* ==================== CỘT TRÁI: THỰC ĐƠN & NHÀ HÀNG (8 cột) ==================== */}
         <div className="space-y-6 lg:col-span-8">
@@ -166,7 +166,7 @@ export default function RestaurantsPage() {
             </div>
           </div>
 
-          {/* Lưới danh sách món ăn 3 cột giống ảnh */}
+          {/* Lưới danh sách món ăn 3 cột */}
           {foods.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-gray-200 bg-white p-12 text-center text-sm text-gray-500">
               Không tìm thấy món ăn phù hợp.

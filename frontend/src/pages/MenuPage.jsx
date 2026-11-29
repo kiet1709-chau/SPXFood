@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router';
 import { fetchFoods, fetchRestaurants } from '../services/api';
 import { useCart } from '../context/CartContext';
 
@@ -82,7 +82,7 @@ export default function MenuPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F9FBFA] text-gray-900">
+    <div className="min-h-screen bg-transparent text-gray-900">
       <main className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6">
         {/* Breadcrumb quay lại danh sách nhà hàng */}
         <div>

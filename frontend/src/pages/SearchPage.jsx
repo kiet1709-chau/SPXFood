@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 import { fetchFoods } from '../services/api';
 import { useCart } from '../context/CartContext';
 
@@ -65,7 +65,7 @@ export default function SearchPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F9FBFA] text-gray-900">
+    <div className="min-h-screen bg-transparent text-gray-900">
       <main className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6">
         {/* Khung tìm kiếm & lọc */}
         <section className="rounded-3xl bg-[#F2F8F5] p-6 md:p-8">

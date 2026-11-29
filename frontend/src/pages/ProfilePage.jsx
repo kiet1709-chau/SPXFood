@@ -1,50 +1,55 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState } from "react";
+import { useNavigate } from "react-router";
+import { useAuthStore } from "@/stores/useAuthStore";
 
 export default function ProfilePage() {
   const navigate = useNavigate();
+  const user = useAuthStore((state) => state.user);
+  const signOut = useAuthStore((state) => state.signOut);
 
   const [form, setForm] = useState(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem('spxfood_profile') || '{}');
+      const saved = JSON.parse(localStorage.getItem("spxfood_profile") || "{}");
       return {
-        displayName: saved.displayName || '',
-        email: saved.email || '',
-        phone: saved.phone || '',
-        address: saved.address || ''
+        displayName: saved.displayName || user?.fullName || user?.displayName || "",
+        email: saved.email || user?.email || "",
+        phone: saved.phone || user?.phone || "",
+        address: saved.address || user?.address || ""
       };
     } catch {
-      return { displayName: '', email: '', phone: '', address: '' };
+      return { displayName: "", email: "", phone: "", address: "" };
     }
   });
   const [savedToast, setSavedToast] = useState(false);
 
   const handleSave = (e) => {
     e.preventDefault();
-    localStorage.setItem('spxfood_profile', JSON.stringify(form));
+    localStorage.setItem("spxfood_profile", JSON.stringify(form));
     setSavedToast(true);
     setTimeout(() => setSavedToast(false), 3000);
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem('spxfood_profile');
-    localStorage.removeItem('spxfood_user');
-    setForm({ displayName: '', email: '', phone: '', address: '' });
-    navigate('/');
+  const handleLogout = async () => {
+    localStorage.removeItem("spxfood_profile");
+    try {
+      if (signOut) await signOut();
+    } finally {
+      navigate("/signin");
+    }
   };
 
   return (
-    <div className="min-h-[calc(100vh-64px)] bg-[#F6FAF8] py-10 px-4">
+    <div className="min-h-[calc(100vh-64px)] bg-transparent py-10 px-4">
       <div className="max-w-4xl mx-auto grid md:grid-cols-3 gap-6">
         {/* Cột trái: Thẻ thông tin đại diện */}
         <div className="bg-white rounded-3xl p-6 shadow-sm border border-gray-100 flex flex-col items-center text-center h-fit">
           <div className="w-24 h-24 rounded-full bg-[#246B4B] text-white flex items-center justify-center text-3xl font-extrabold shadow-md">
-            {(form.displayName || 'K').charAt(0).toUpperCase()}
+            {(form.displayName || "K").charAt(0).toUpperCase()}
           </div>
           <h2 className="text-lg font-bold text-gray-800 mt-4">
-            {form.displayName || 'Khách hàng SPXFood'}
+            {form.displayName || "Khách hàng SPXFood"}
           </h2>
-          <p className="text-sm text-gray-500">{form.phone || 'Chưa cập nhật SĐT'}</p>
+          <p className="text-sm text-gray-500">{form.phone || "Chưa cập nhật SĐT"}</p>
 
           <span className="mt-3 inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-[#246B4B]">
             Thông tin giao hàng mặc định

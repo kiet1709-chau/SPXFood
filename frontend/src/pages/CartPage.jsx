@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { useCart } from '../context/CartContext';
 import { createOrderApi } from '../services/api';
 
@@ -88,7 +88,7 @@ export default function CartPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F9FBFA] text-gray-900">
+    <div className="min-h-screen bg-transparent text-gray-900">
       <main className="mx-auto max-w-6xl space-y-8 px-4 py-6">
         {/* Màn hình đặt hàng thành công */}
         {createdOrder ? (
