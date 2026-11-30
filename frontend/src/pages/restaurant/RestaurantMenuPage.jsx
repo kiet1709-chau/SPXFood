@@ -3,9 +3,11 @@ import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Search, Tag, X, Utensils } from "lucide-react";
 import api from "@/lib/axios";
 
+const DEFAULT_CATEGORIES = ["Bún", "Cơm", "Món Nước", "Bánh Mì", "Thức Uống"];
+
 const emptyFoodForm = {
   name: "",
-  category: "",
+  category: "Cơm",
   price: "",
   desc: "",
   image: "",
@@ -56,7 +58,7 @@ const RestaurantMenuPage = () => {
     setEditingFood(null);
     setFoodForm({
       ...emptyFoodForm,
-      category: selectedCategory !== "ALL" ? selectedCategory : categories[0] || "Món chính",
+      category: selectedCategory !== "ALL" ? selectedCategory : "Cơm",
     });
     setModalOpen(true);
   };
@@ -153,6 +155,8 @@ const RestaurantMenuPage = () => {
       </div>
     );
   }
+
+  const allCategoryOptions = Array.from(new Set([...DEFAULT_CATEGORIES, ...categories]));
 
   const filteredFoods = foods.filter((food) => {
     const matchCat = selectedCategory === "ALL" || food.category === selectedCategory;
@@ -360,20 +364,18 @@ const RestaurantMenuPage = () => {
                   <label className="mb-1 block text-sm font-medium text-gray-700">
                     Danh mục <span className="text-red-500">*</span>
                   </label>
-                  <input
-                    type="text"
-                    list="category-suggestions"
+                  <select
                     value={foodForm.category}
                     onChange={(e) => setFoodForm({ ...foodForm, category: e.target.value })}
-                    placeholder="VD: Món chính, Đồ uống..."
-                    className="w-full rounded-xl border border-gray-300 px-3.5 py-2 text-sm focus:border-green-600 focus:outline-none"
+                    className="w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2 text-sm focus:border-green-600 focus:outline-none"
                     required
-                  />
-                  <datalist id="category-suggestions">
-                    {categories.map((c) => (
-                      <option key={c} value={c} />
+                  >
+                    {allCategoryOptions.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
                     ))}
-                  </datalist>
+                  </select>
                 </div>
 
                 <div>
