@@ -4,11 +4,15 @@ import { fetchFoods, fetchRestaurants } from '../services/api';
 import { useCart } from '../context/CartContext';
 
 const FOOD_CATEGORIES = ['All', 'Bún', 'Cơm', 'Món Nước', 'Bánh Mì', 'Thức Uống'];
-const ORDER_MODES = ['Delivery', 'Pick Up', 'Dine'];
+const ORDER_MODES = [
+  { id: 'Delivery', label: 'Giao tận nơi' },
+  { id: 'Pick Up', label: 'Tự đến lấy' },
+  { id: 'Dine', label: 'Ăn tại quán' }
+];
 const PAYMENT_TABS = [
-  { id: 'COD', label: 'Cash' },
-  { id: 'BANK_TRANSFER', label: 'Transfer' },
-  { id: 'EWALLET', label: 'E-Wallet' }
+  { id: 'COD', label: 'Tiền mặt' },
+  { id: 'BANK_TRANSFER', label: 'Chuyển khoản' },
+  { id: 'EWALLET', label: 'Ví điện tử' }
 ];
 
 export default function RestaurantsPage() {
@@ -62,18 +66,18 @@ export default function RestaurantsPage() {
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12">
         {/* ==================== CỘT TRÁI: THỰC ĐƠN & NHÀ HÀNG (8 cột) ==================== */}
         <div className="space-y-6 lg:col-span-8">
-          {/* Thanh tiêu đề nhà hàng + Ô tìm kiếm Search Here */}
+          {/* Thanh tiêu đề nhà hàng + Ô tìm kiếm */}
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
               <p className="text-xs font-medium text-gray-400">
-                {new Date().toLocaleDateString('en-US', {
-                  month: 'long',
+                {new Date().toLocaleDateString('vi-VN', {
                   day: 'numeric',
+                  month: 'long',
                   year: 'numeric'
                 })}
               </p>
               <h1 className="text-2xl font-extrabold text-gray-900 sm:text-3xl">
-                {currentRestaurantObj ? currentRestaurantObj.name : 'SPXFood Restaurants'}
+                {currentRestaurantObj ? currentRestaurantObj.name : 'Nhà hàng SPXFood'}
               </h1>
             </div>
 
@@ -87,7 +91,7 @@ export default function RestaurantsPage() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search Here"
+                placeholder="Tìm kiếm món ăn..."
                 className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-10 pr-4 text-sm shadow-sm focus:border-[#246B4B] focus:outline-none"
               />
             </div>
@@ -128,10 +132,10 @@ export default function RestaurantsPage() {
             </div>
           )}
 
-          {/* Bộ lọc danh mục: Find The Best Food */}
+          {/* Bộ lọc danh mục */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-gray-800">Find The Best Food</h2>
+              <h2 className="text-lg font-bold text-gray-800">Khám phá món ngon</h2>
               <button
                 type="button"
                 onClick={() => {
@@ -141,7 +145,7 @@ export default function RestaurantsPage() {
                 }}
                 className="text-xs font-bold text-[#246B4B] hover:underline"
               >
-                View All
+                Xem tất cả
               </button>
             </div>
 
@@ -206,7 +210,7 @@ export default function RestaurantsPage() {
                       </div>
 
                       <p className="mt-1 line-clamp-2 text-[11px] text-gray-400">
-                        {food.desc || 'Fresh ingredients prepared daily'}
+                        {food.desc || 'Nguyên liệu tươi ngon chế biến mỗi ngày'}
                       </p>
                     </div>
 
@@ -219,7 +223,7 @@ export default function RestaurantsPage() {
                         onClick={() => addItem(id, 1)}
                         className="rounded-lg bg-[#246B4B] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1d573d]"
                       >
-                        Add to cart
+                        Thêm vào giỏ
                       </button>
                     </div>
                   </div>
@@ -229,31 +233,31 @@ export default function RestaurantsPage() {
           )}
         </div>
 
-        {/* ==================== CỘT PHẢI: BẢNG MY ORDER (4 cột) ==================== */}
+        {/* ==================== CỘT PHẢI: BẢNG ĐƠN HÀNG CỦA TÔI (4 cột) ==================== */}
         <aside className="h-fit rounded-3xl bg-white p-6 shadow-sm lg:sticky lg:top-20 lg:col-span-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-extrabold text-gray-900">My Order</h2>
+            <h2 className="text-xl font-extrabold text-gray-900">Đơn hàng của tôi</h2>
             <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-[#246B4B]">
               {items.reduce((sum, i) => sum + i.quantity, 0)} món
             </span>
           </div>
 
-          {/* 3 nút chọn chế độ: Dine / Pick Up / Delivery */}
+          {/* 3 nút chọn chế độ nhận món */}
           <div className="mt-4 grid grid-cols-3 gap-2">
             {ORDER_MODES.map((mode) => {
-              const active = orderMode === mode;
+              const active = orderMode === mode.id;
               return (
                 <button
-                  key={mode}
+                  key={mode.id}
                   type="button"
-                  onClick={() => setOrderMode(mode)}
+                  onClick={() => setOrderMode(mode.id)}
                   className={`rounded-lg py-1.5 text-xs font-semibold transition ${
                     active
                       ? 'bg-[#246B4B] text-white'
                       : 'border border-gray-200 bg-white text-gray-600 hover:border-[#246B4B]'
                   }`}
                 >
-                  {mode}
+                  {mode.label}
                 </button>
               );
             })}
@@ -263,7 +267,7 @@ export default function RestaurantsPage() {
           <div className="mt-5 max-h-72 space-y-4 overflow-y-auto pr-1">
             {items.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-gray-200 py-8 text-center text-xs text-gray-400">
-                Chưa có món nào. Bấm <b>Add to cart</b> bên trái để thêm món!
+                Chưa có món nào. Bấm <b>Thêm vào giỏ</b> bên trái để thêm món!
               </div>
             ) : (
               items.map((item) => (
@@ -281,7 +285,7 @@ export default function RestaurantsPage() {
                       <h4 className="line-clamp-1 text-xs font-bold text-gray-900">
                         {item.name}
                       </h4>
-                      <p className="text-[11px] text-gray-400">Standard Size</p>
+                      <p className="text-[11px] text-gray-400">Phần tiêu chuẩn</p>
                       <p className="mt-0.5 text-xs font-extrabold text-[#246B4B]">
                         {(item.price * item.quantity).toLocaleString('vi-VN')}đ
                       </p>
@@ -325,29 +329,29 @@ export default function RestaurantsPage() {
             )}
           </div>
 
-          {/* Tổng tiền Items / Discount / Total Amount */}
+          {/* Tổng tiền Tạm tính / Giảm giá / Tổng cộng */}
           <div className="mt-5 space-y-2 border-t border-gray-100 pt-4 text-xs">
             <div className="flex justify-between text-gray-500">
-              <span>Items</span>
+              <span>Tạm tính</span>
               <span className="font-bold text-gray-800">
                 {totalAmount.toLocaleString('vi-VN')}đ
               </span>
             </div>
             <div className="flex justify-between text-gray-500">
-              <span>Discount</span>
+              <span>Giảm giá</span>
               <span className="font-bold text-red-500">
                 -{discount.toLocaleString('vi-VN')}đ
               </span>
             </div>
             <div className="flex justify-between border-t border-gray-100 pt-2.5 text-sm font-extrabold text-gray-900">
-              <span>Total Amount</span>
+              <span>Tổng cộng</span>
               <span className="text-[#246B4B]">{finalTotal.toLocaleString('vi-VN')}đ</span>
             </div>
           </div>
 
-          {/* Payments: Cash / Transfer / E-Wallet */}
+          {/* Phương thức thanh toán */}
           <div className="mt-5">
-            <h3 className="text-sm font-bold text-gray-800">Payments</h3>
+            <h3 className="text-sm font-bold text-gray-800">Phương thức thanh toán</h3>
             <div className="mt-2.5 grid grid-cols-3 gap-2">
               {PAYMENT_TABS.map((tab) => {
                 const active = paymentTab === tab.id;
@@ -369,14 +373,14 @@ export default function RestaurantsPage() {
             </div>
           </div>
 
-          {/* Nút Checkout màu xanh */}
+          {/* Nút Thanh toán */}
           <button
             type="button"
             disabled={items.length === 0}
             onClick={() => navigate('/cart')}
             className="mt-6 w-full rounded-xl bg-[#246B4B] py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#1d573d] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Checkout
+            Thanh toán
           </button>
         </aside>
       </div>

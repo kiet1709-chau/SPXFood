@@ -25,6 +25,12 @@ import UnauthorizedPage from "@/pages/UnauthorizedPage";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import RoleRoute from "@/components/auth/RoleRoute";
 
+// Restaurant (Thành viên 2)
+import RestaurantLayout from "@/components/restaurant/RestaurantLayout";
+import RestaurantProfilePage from "@/pages/restaurant/RestaurantProfilePage";
+import RestaurantMenuPage from "@/pages/restaurant/RestaurantMenuPage";
+import RestaurantOrdersPage from "@/pages/restaurant/RestaurantOrdersPage";
+
 // Admin
 import AdminLayout from "@/components/admin/AdminLayout";
 import AdminDashboard from "@/pages/admin/AdminDashboard";
@@ -125,8 +131,6 @@ function App() {
             path="/reset-password/:token"
             element={<ResetPasswordPage />}
           />
-
-          {/* Trang không có quyền truy cập */}
           <Route path="/unauthorized" element={<UnauthorizedPage />} />
 
           {/* Các trang yêu cầu đăng nhập */}
@@ -139,12 +143,13 @@ function App() {
               </Route>
             </Route>
 
-            {/* RESTAURANT */}
+            {/* RESTAURANT - Thành viên 2 */}
             <Route element={<RoleRoute allowedRoles={["RESTAURANT"]} />}>
-              <Route
-                path="/restaurant"
-                element={<RolePlaceholderPage title="Trang nhà hàng" />}
-              />
+              <Route path="/restaurant" element={<RestaurantLayout />}>
+                <Route index element={<RestaurantProfilePage />} />
+                <Route path="menu" element={<RestaurantMenuPage />} />
+                <Route path="orders" element={<RestaurantOrdersPage />} />
+              </Route>
             </Route>
 
             {/* DRIVER */}
@@ -159,22 +164,18 @@ function App() {
             <Route element={<RoleRoute allowedRoles={["ADMIN"]} />}>
               <Route path="/admin" element={<AdminLayout />}>
                 <Route index element={<AdminDashboard />} />
-
                 <Route
                   path="users"
                   element={<AdminPlaceholderPage title="Quản lý tài khoản" />}
                 />
-
                 <Route
                   path="restaurants"
                   element={<AdminPlaceholderPage title="Quản lý nhà hàng" />}
                 />
-
                 <Route
                   path="drivers"
                   element={<AdminPlaceholderPage title="Quản lý tài xế" />}
                 />
-
                 <Route
                   path="orders"
                   element={<AdminPlaceholderPage title="Quản lý đơn hàng" />}
@@ -183,7 +184,6 @@ function App() {
             </Route>
           </Route>
 
-          {/* Trang không tồn tại */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

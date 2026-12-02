@@ -72,41 +72,41 @@ export default function HomePage() {
         <section className="flex flex-col justify-between gap-6 rounded-3xl bg-gradient-to-r from-[#E6F3EC] to-[#D5ECE0] p-8 md:flex-row md:items-center">
           <div className="max-w-lg space-y-4">
             <h1 className="text-4xl font-black leading-tight text-[#246B4B] md:text-5xl">
-              Good Food, <br /> Good Mood!
+              Món Ngon Mỗi Ngày, <br /> Trọn Vẹn Niềm Vui!
             </h1>
             <p className="text-gray-600">
-              Order your favorite meals from top restaurants, delivered fast to your door.
+              Đặt ngay những món ăn yêu thích từ các nhà hàng hàng đầu, giao nhanh tận cửa.
             </p>
             <Link
               to="/restaurants"
               className="inline-flex items-center gap-2 rounded-full bg-[#246B4B] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1d573d]"
             >
-              Order Now →
+              Đặt ngay →
             </Link>
           </div>
           <img
             src="https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600"
-            alt="Featured meal"
+            alt="Món ăn nổi bật"
             className="h-56 w-full rounded-2xl object-cover shadow-md md:w-80"
           />
         </section>
 
-        {/* Browse by Category có hình ảnh minh họa */}
+        {/* Khám phá theo danh mục có hình ảnh minh họa */}
         <section className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="border-l-4 border-[#246B4B] pl-3 text-xl font-bold text-gray-800">
-              Browse by Category
+              Khám phá theo danh mục
             </h2>
             {selectedCategory ? (
               <button
                 onClick={() => setSelectedCategory("")}
                 className="text-sm font-semibold text-[#246B4B] hover:underline"
               >
-                Clear filter ({selectedCategory})
+                Xóa bộ lọc ({selectedCategory})
               </button>
             ) : (
               <Link to="/restaurants" className="text-sm font-semibold text-[#246B4B] hover:underline">
-                View All →
+                Xem tất cả →
               </Link>
             )}
           </div>
@@ -142,14 +142,14 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Popular Foods */}
+        {/* Món ăn phổ biến */}
         <section className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="border-l-4 border-[#246B4B] pl-3 text-xl font-bold text-gray-800">
-              Popular Foods
+              Món ăn phổ biến
             </h2>
             <Link to="/restaurants" className="text-sm font-semibold text-[#246B4B] hover:underline">
-              View All →
+              Xem tất cả →
             </Link>
           </div>
 
@@ -194,7 +194,7 @@ export default function HomePage() {
                       onClick={() => addItem(id, 1)}
                       className="rounded-lg bg-[#246B4B] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1d573d]"
                     >
-                      Add to cart
+                      Thêm vào giỏ
                     </button>
                   </div>
                 </div>
@@ -208,7 +208,7 @@ export default function HomePage() {
           {/* Khối 1: Vì sao bạn nên Order trên SPXFood? */}
           <div className="space-y-5">
             <h2 className="text-2xl font-extrabold text-gray-900 sm:text-3xl">
-              Vì sao bạn nên Order trên <span className="text-[#246B4B]">SPXFood</span>?
+              Vì sao bạn nên đặt món trên <span className="text-[#246B4B]">SPXFood</span>?
             </h2>
 
             <ul className="space-y-3.5 text-sm sm:text-base text-gray-700 leading-relaxed">

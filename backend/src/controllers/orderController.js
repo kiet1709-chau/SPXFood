@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Cart from "../models/Cart.js";
 import Food from "../models/Food.js";
 import Order from "../models/Order.js";
+import Restaurant from "../models/Restaurant.js";
 import User from "../models/User.js";
 
 export const createOrder = async (req, res) => {
@@ -33,7 +34,6 @@ export const createOrder = async (req, res) => {
       return res.status(400).json({ success: false, message: "Giỏ hàng đang trống" });
     }
 
-    // 1. Lấy restaurantId từ món ăn đầu tiên trong giỏ hàng
     const firstFood = await Food.findById(items[0].foodId);
     if (!firstFood || !firstFood.restaurantId) {
       return res
@@ -41,7 +41,7 @@ export const createOrder = async (req, res) => {
         .json({ success: false, message: "Không xác định được nhà hàng của món ăn" });
     }
 
-    // 2. Đảm bảo userId đúng chuẩn ObjectId
+    // Đảm bảo userId đúng chuẩn ObjectId
     let validUserId;
     if (mongoose.Types.ObjectId.isValid(userId)) {
       validUserId = userId;
@@ -50,10 +50,7 @@ export const createOrder = async (req, res) => {
       validUserId = fallbackUser ? fallbackUser._id : new mongoose.Types.ObjectId();
     }
 
-    // 3. Chuẩn hóa phương thức thanh toán khớp với enum ["COD", "BANK_TRANSFER"]
-    const normalizedPayment =
-      paymentMethod === "COD" ? "COD" : "BANK_TRANSFER";
-
+    const normalizedPayment = paymentMethod === "COD" ? "COD" : "BANK_TRANSFER";
     const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
     const shippingFee = subtotal >= 100000 ? 0 : 15000;
     const orderCode = `SPX-${Date.now().toString().slice(-6)}`;
@@ -93,6 +90,58 @@ export const getOrders = async (req, res) => {
   try {
     const data = await Order.find().sort({ createdAt: -1 });
     res.json({ success: true, data });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// [RESTAURANT - TV2] Lấy danh sách đơn hàng gửi tới nhà hàng của chủ quán
+export const getRestaurantOrders = async (req, res) => {
+  try {
+    const restaurant = await Restaurant.findOne({ ownerId: req.user._id });
+    if (!restaurant) {
+      return res.status(404).json({ success: false, message: "Bạn chưa đăng ký nhà hàng." });
+    }
+
+    const { status } = req.query;
+    const filter = { restaurantId: restaurant._id };
+    if (status && status !== "ALL") {
+      filter.status = status;
+    }
+
+    const orders = await Order.find(filter).sort({ createdAt: -1 });
+    res.json({ success: true, data: orders });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// [RESTAURANT - TV2] Cập nhật trạng thái đơn hàng của nhà hàng
+export const updateRestaurantOrderStatus = async (req, res) => {
+  try {
+    const restaurant = await Restaurant.findOne({ ownerId: req.user._id });
+    if (!restaurant) {
+      return res.status(404).json({ success: false, message: "Bạn chưa đăng ký nhà hàng." });
+    }
+
+    const { status } = req.body;
+    const allowedStatuses = ["CONFIRMED", "PREPARING", "READY_FOR_PICKUP", "REJECTED"];
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Trạng thái cập nhật không hợp lệ đối với nhà hàng.",
+      });
+    }
+
+    const order = await Order.findOne({ _id: req.params.id, restaurantId: restaurant._id });
+    if (!order) {
+      return res.status(404).json({ success: false, message: "Không tìm thấy đơn hàng thuộc quán của bạn." });
+    }
+
+    order.status = status;
+    await order.save();
+
+    res.json({ success: true, data: order });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
