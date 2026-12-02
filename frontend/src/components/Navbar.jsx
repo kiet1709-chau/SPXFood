@@ -1,17 +1,9 @@
-import { useState } from "react";
-import { Link, useNavigate, useLocation } from "react-router";
+import { Link, useLocation } from "react-router";
 import { useCart } from "../context/CartContext";
 
 export default function Navbar() {
   const { totalCount } = useCart();
-  const [keyword, setKeyword] = useState("");
-  const navigate = useNavigate();
   const location = useLocation();
-
-  const handleSearch = (e) => {
-    e.preventDefault();
-    navigate(`/search?q=${encodeURIComponent(keyword.trim())}`);
-  };
 
   const isActive = (path) =>
     path === "/"
@@ -62,23 +54,8 @@ export default function Navbar() {
           </Link>
         </nav>
 
-        {/* 3. Bên phải: Ô tìm kiếm có kính lúp + Giỏ hàng + Tài khoản */}
+        {/* 3. Bên phải: Giỏ hàng + Tài khoản */}
         <div className="flex items-center gap-3 sm:gap-4">
-          <form onSubmit={handleSearch} className="relative hidden sm:block">
-            <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-gray-400">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M16.65 10.82a5.83 5.83 0 11-11.66 0 5.83 5.83 0 0111.66 0z" />
-              </svg>
-            </span>
-            <input
-              type="text"
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              placeholder="Search for food..."
-              className="w-48 lg:w-64 rounded-full border border-gray-200 bg-gray-50 pl-10 pr-4 py-1.5 text-sm focus:border-[#246B4B] focus:bg-white focus:outline-none"
-            />
-          </form>
-
           {/* Icon Giỏ hàng */}
           <Link
             to="/cart"
