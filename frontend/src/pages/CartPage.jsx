@@ -2,15 +2,19 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router';
 import { useCart } from '../context/CartContext';
 import { createOrderApi } from '../services/api';
+import { useAuthStore } from '@/stores/useAuthStore';
 
 const PAYMENT_METHODS = [
-  { id: 'COD', label: 'Thanh toán khi nhận hàng (COD)', desc: 'Trả tiền mặt trực tiếp cho tài xế SPXFood' },
-  { id: 'BANK_TRANSFER', label: 'Chuyển khoản ngân hàng / QR', desc: 'Quét mã VietQR xác nhận tức thì' },
-  { id: 'EWALLET', label: 'Ví điện tử (MoMo / ZaloPay)', desc: 'Thanh toán nhanh không dùng tiền mặt' }
+  {
+    id: 'COD',
+    label: 'Thanh toán khi nhận hàng (COD)',
+    desc: 'Trả tiền mặt trực tiếp cho tài xế SPXFood (Phí giao hàng tối thiểu 15.000đ, miễn phí đơn từ 100.000đ)'
+  }
 ];
 
 export default function CartPage() {
   const { items, totalAmount, totalCount, updateQuantity, refreshCart } = useCart();
+  const user = useAuthStore((state) => state.user);
 
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
@@ -22,17 +26,19 @@ export default function CartPage() {
   const [errorMsg, setErrorMsg] = useState('');
   const [createdOrder, setCreatedOrder] = useState(null);
 
-  // Tự động điền thông tin người nhận nếu đã lưu ở trang Thông tin tài khoản
+  // Tự động điền thông tin người nhận nếu đã lưu ở trang Thông tin tài khoản hoặc từ tài khoản đăng nhập
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('spxfood_profile') || '{}');
-      if (saved.displayName) setCustomerName(saved.displayName);
-      if (saved.phone) setPhone(saved.phone);
-      if (saved.address) setAddress(saved.address);
+      setCustomerName(saved.displayName || user?.fullName || user?.displayName || '');
+      setPhone(saved.phone || user?.phone || '');
+      setAddress(saved.address || user?.address || '');
     } catch {
-      // Bỏ qua nếu chưa có dữ liệu lưu trước đó
+      setCustomerName(user?.fullName || user?.displayName || '');
+      setPhone(user?.phone || '');
+      setAddress(user?.address || '');
     }
-  }, []);
+  }, [user]);
 
   const shippingFee = totalAmount === 0 || totalAmount >= 100000 ? 0 : 15000;
   const finalTotal = totalAmount + shippingFee;
@@ -55,7 +61,7 @@ export default function CartPage() {
     setSubmitting(true);
     try {
       const res = await createOrderApi({
-        userId: 'guest',
+        userId: user?._id || user?.id || 'guest',
         customerName: customerName.trim(),
         phone: phone.trim(),
         address: address.trim(),
@@ -120,7 +126,7 @@ export default function CartPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Thanh toán</span>
-                <span className="font-semibold">{createdOrder.paymentMethod || paymentMethod}</span>
+                <span className="font-semibold">Tiền mặt (COD)</span>
               </div>
               <div className="flex justify-between border-t border-gray-100 pt-2 text-base font-extrabold">
                 <span>Tổng thanh toán</span>
@@ -132,10 +138,10 @@ export default function CartPage() {
 
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <Link
-                to="/"
+                to="/profile"
                 className="rounded-xl bg-[#246B4B] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1d573d]"
               >
-                Về trang chủ
+                Xem lịch sử đơn hàng
               </Link>
               <Link
                 to="/restaurants"
@@ -372,16 +378,21 @@ export default function CartPage() {
                 <h2 className="text-lg font-bold text-gray-900">Tóm tắt đơn hàng</h2>
 
                 {remainingForFreeShip > 0 ? (
-                  <div className="rounded-xl bg-white p-3 text-xs text-gray-600 shadow-sm">
-                    Mua thêm{' '}
-                    <span className="font-bold text-[#246B4B]">
-                      {remainingForFreeShip.toLocaleString('vi-VN')}đ
-                    </span>{' '}
-                    để được <span className="font-bold text-[#246B4B]">Miễn phí giao hàng</span>!
+                  <div className="rounded-xl border border-amber-200/80 bg-amber-50/80 p-3 text-xs text-amber-800 shadow-sm">
+                    <p className="font-semibold">
+                      Lưu ý: Phí giao hàng tối thiểu là <span className="font-extrabold">15.000đ</span>.
+                    </p>
+                    <p className="mt-0.5 text-amber-700">
+                      Mua thêm{' '}
+                      <span className="font-bold text-[#246B4B]">
+                        {remainingForFreeShip.toLocaleString('vi-VN')}đ
+                      </span>{' '}
+                      để được <span className="font-bold text-[#246B4B]">Miễn phí giao hàng</span>!
+                    </p>
                   </div>
                 ) : (
                   <div className="rounded-xl bg-[#246B4B]/10 p-3 text-xs font-semibold text-[#246B4B]">
-                    ✓ Đơn hàng của bạn được Miễn phí giao hàng!
+                    ✓ Đơn hàng từ 100.000đ được Miễn phí giao hàng!
                   </div>
                 )}
 

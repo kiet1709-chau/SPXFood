@@ -64,6 +64,16 @@ export async function createOrderApi(payload) {
   return parseResponse(res);
 }
 
+export async function fetchOrders(userId = '') {
+  const params = new URLSearchParams();
+  if (userId) params.set('userId', userId);
+  const queryString = params.toString();
+  const res = await fetch(`${API_URL}/orders${queryString ? `?${queryString}` : ''}`, {
+    credentials: 'include'
+  });
+  return parseResponse(res);
+}
+
 export async function loginApi(payload) {
   const res = await fetch(`${API_URL}/auth/signin`, {
     method: 'POST',

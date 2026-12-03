@@ -4,16 +4,6 @@ import { fetchFoods, fetchRestaurants } from '../services/api';
 import { useCart } from '../context/CartContext';
 
 const FOOD_CATEGORIES = ['All', 'Bún', 'Cơm', 'Món Nước', 'Bánh Mì', 'Thức Uống'];
-const ORDER_MODES = [
-  { id: 'Delivery', label: 'Giao tận nơi' },
-  { id: 'Pick Up', label: 'Tự đến lấy' },
-  { id: 'Dine', label: 'Ăn tại quán' }
-];
-const PAYMENT_TABS = [
-  { id: 'COD', label: 'Tiền mặt' },
-  { id: 'BANK_TRANSFER', label: 'Chuyển khoản' },
-  { id: 'EWALLET', label: 'Ví điện tử' }
-];
 
 export default function RestaurantsPage() {
   const [restaurants, setRestaurants] = useState([]);
@@ -21,10 +11,10 @@ export default function RestaurantsPage() {
   const [foods, setFoods] = useState([]);
   const [activeCategory, setActiveCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
-  const [favorites, setFavorites] = useState({});
 
-  const [orderMode, setOrderMode] = useState('Delivery');
-  const [paymentTab, setPaymentTab] = useState('COD');
+  // State cho màn hình nhỏ (Modal) xem chi tiết món ăn
+  const [selectedFood, setSelectedFood] = useState(null);
+  const [modalQty, setModalQty] = useState(1);
 
   const { items, totalAmount, addItem, updateQuantity } = useCart();
   const navigate = useNavigate();
@@ -54,11 +44,21 @@ export default function RestaurantsPage() {
     (r) => (r.id || r._id) === selectedRestaurant
   );
 
-  const discount = totalAmount >= 100000 ? 15000 : 0;
-  const finalTotal = Math.max(0, totalAmount - discount);
+  // Phí ship tối thiểu 15.000đ, miễn phí cho đơn từ 100.000đ
+  const shippingFee = totalAmount === 0 || totalAmount >= 100000 ? 0 : 15000;
+  const finalTotal = totalAmount + shippingFee;
+  const remainingForFreeShip = Math.max(0, 100000 - totalAmount);
 
-  const toggleFavorite = (id) => {
-    setFavorites((prev) => ({ ...prev, [id]: !prev[id] }));
+  const openFoodModal = (food) => {
+    setSelectedFood(food);
+    setModalQty(1);
+  };
+
+  const handleConfirmModalAdd = async () => {
+    if (!selectedFood) return;
+    const id = selectedFood.id || selectedFood._id;
+    await addItem(id, modalQty);
+    setSelectedFood(null);
   };
 
   return (
@@ -106,7 +106,7 @@ export default function RestaurantsPage() {
                 className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition ${
                   selectedRestaurant === ''
                     ? 'bg-[#246B4B] text-white'
-                    : 'bg-white text-gray-600 border border-gray-200 hover:border-[#246B4B]'
+                    : 'border border-gray-200 bg-white text-gray-600 hover:border-[#246B4B]'
                 }`}
               >
                 Tất cả nhà hàng
@@ -122,7 +122,7 @@ export default function RestaurantsPage() {
                     className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition ${
                       active
                         ? 'bg-[#246B4B] text-white'
-                        : 'bg-white text-gray-600 border border-gray-200 hover:border-[#246B4B]'
+                        : 'border border-gray-200 bg-white text-gray-600 hover:border-[#246B4B]'
                     }`}
                   >
                     {rest.name}
@@ -182,26 +182,20 @@ export default function RestaurantsPage() {
                 return (
                   <div
                     key={id}
-                    className="flex flex-col justify-between rounded-2xl bg-white p-4 shadow-sm transition hover:shadow-md"
+                    onClick={() => openFoodModal(food)}
+                    className="group flex cursor-pointer flex-col justify-between rounded-2xl bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
                   >
                     <div>
-                      <div className="relative mb-3 flex justify-center">
+                      <div className="mb-3 flex justify-center">
                         <img
                           src={food.image}
                           alt={food.name}
-                          className="h-32 w-32 rounded-full object-cover shadow-sm"
+                          className="h-32 w-32 rounded-full object-cover shadow-sm transition duration-300 group-hover:scale-105"
                         />
-                        <button
-                          type="button"
-                          onClick={() => toggleFavorite(id)}
-                          className="absolute right-0 top-0 text-lg text-gray-400 hover:text-red-500"
-                        >
-                          {favorites[id] ? '♥' : '♡'}
-                        </button>
                       </div>
 
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="line-clamp-1 text-sm font-bold text-gray-900">
+                        <h3 className="line-clamp-1 text-sm font-bold text-gray-900 group-hover:text-[#246B4B]">
                           {food.name}
                         </h3>
                         <span className="shrink-0 text-sm font-extrabold text-[#246B4B]">
@@ -220,7 +214,10 @@ export default function RestaurantsPage() {
                       </span>
                       <button
                         type="button"
-                        onClick={() => addItem(id, 1)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          addItem(id, 1);
+                        }}
                         className="rounded-lg bg-[#246B4B] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1d573d]"
                       >
                         Thêm vào giỏ
@@ -234,39 +231,18 @@ export default function RestaurantsPage() {
         </div>
 
         {/* ==================== CỘT PHẢI: BẢNG ĐƠN HÀNG CỦA TÔI (4 cột) ==================== */}
-        <aside className="h-fit rounded-3xl bg-white p-6 shadow-sm lg:sticky lg:top-20 lg:col-span-4">
-          <div className="flex items-center justify-between">
+        <aside className="h-fit rounded-3xl border border-gray-100 bg-white p-6 shadow-sm lg:sticky lg:top-20 lg:col-span-4">
+          <div className="flex items-center justify-between border-b border-gray-100 pb-4">
             <h2 className="text-xl font-extrabold text-gray-900">Đơn hàng của tôi</h2>
             <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-[#246B4B]">
               {items.reduce((sum, i) => sum + i.quantity, 0)} món
             </span>
           </div>
 
-          {/* 3 nút chọn chế độ nhận món */}
-          <div className="mt-4 grid grid-cols-3 gap-2">
-            {ORDER_MODES.map((mode) => {
-              const active = orderMode === mode.id;
-              return (
-                <button
-                  key={mode.id}
-                  type="button"
-                  onClick={() => setOrderMode(mode.id)}
-                  className={`rounded-lg py-1.5 text-xs font-semibold transition ${
-                    active
-                      ? 'bg-[#246B4B] text-white'
-                      : 'border border-gray-200 bg-white text-gray-600 hover:border-[#246B4B]'
-                  }`}
-                >
-                  {mode.label}
-                </button>
-              );
-            })}
-          </div>
-
           {/* Danh sách món đã thêm vào giỏ */}
-          <div className="mt-5 max-h-72 space-y-4 overflow-y-auto pr-1">
+          <div className="mt-4 max-h-80 space-y-4 overflow-y-auto pr-1">
             {items.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-gray-200 py-8 text-center text-xs text-gray-400">
+              <div className="rounded-2xl border border-dashed border-gray-200 py-10 text-center text-xs text-gray-400">
                 Chưa có món nào. Bấm <b>Thêm vào giỏ</b> bên trái để thêm món!
               </div>
             ) : (
@@ -329,8 +305,28 @@ export default function RestaurantsPage() {
             )}
           </div>
 
-          {/* Tổng tiền Tạm tính / Giảm giá / Tổng cộng */}
-          <div className="mt-5 space-y-2 border-t border-gray-100 pt-4 text-xs">
+          {/* Nhắc nhở phí giao hàng tối thiểu 15.000đ */}
+          <div className="mt-4 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2.5 text-[11px] leading-relaxed text-amber-800">
+            <p className="font-semibold">
+              Lưu ý: Phí giao hàng tối thiểu là <span className="font-extrabold">15.000đ</span>.
+            </p>
+            {totalAmount > 0 && remainingForFreeShip > 0 ? (
+              <p className="mt-0.5 text-amber-700">
+                Mua thêm <span className="font-bold">{remainingForFreeShip.toLocaleString('vi-VN')}đ</span> để được miễn phí vận chuyển.
+              </p>
+            ) : totalAmount >= 100000 ? (
+              <p className="mt-0.5 font-semibold text-[#246B4B]">
+                ✓ Đơn hàng từ 100.000đ được miễn phí giao hàng!
+              </p>
+            ) : (
+              <p className="mt-0.5 text-amber-700">
+                Miễn phí giao hàng cho đơn từ 100.000đ trở lên.
+              </p>
+            )}
+          </div>
+
+          {/* Tổng tiền Tạm tính / Phí giao hàng / Tổng cộng */}
+          <div className="mt-4 space-y-2 border-t border-gray-100 pt-4 text-xs">
             <div className="flex justify-between text-gray-500">
               <span>Tạm tính</span>
               <span className="font-bold text-gray-800">
@@ -338,9 +334,13 @@ export default function RestaurantsPage() {
               </span>
             </div>
             <div className="flex justify-between text-gray-500">
-              <span>Giảm giá</span>
-              <span className="font-bold text-red-500">
-                -{discount.toLocaleString('vi-VN')}đ
+              <span>Phí giao hàng</span>
+              <span className="font-bold text-[#246B4B]">
+                {totalAmount === 0
+                  ? 'Từ 15.000đ'
+                  : shippingFee === 0
+                  ? 'Miễn phí'
+                  : `${shippingFee.toLocaleString('vi-VN')}đ`}
               </span>
             </div>
             <div className="flex justify-between border-t border-gray-100 pt-2.5 text-sm font-extrabold text-gray-900">
@@ -349,27 +349,14 @@ export default function RestaurantsPage() {
             </div>
           </div>
 
-          {/* Phương thức thanh toán */}
+          {/* Phương thức thanh toán: Chỉ giữ Tiền mặt */}
           <div className="mt-5">
-            <h3 className="text-sm font-bold text-gray-800">Phương thức thanh toán</h3>
-            <div className="mt-2.5 grid grid-cols-3 gap-2">
-              {PAYMENT_TABS.map((tab) => {
-                const active = paymentTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setPaymentTab(tab.id)}
-                    className={`rounded-lg py-2 text-xs font-semibold transition ${
-                      active
-                        ? 'bg-gray-900 text-white'
-                        : 'border border-gray-200 bg-white text-gray-600 hover:border-gray-400'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
+            <h3 className="text-xs font-bold uppercase tracking-wide text-gray-500">
+              Phương thức thanh toán
+            </h3>
+            <div className="mt-2 flex items-center justify-between rounded-xl border border-gray-900 bg-gray-900 px-4 py-2.5 text-xs font-semibold text-white">
+              <span>💵 Tiền mặt (COD)</span>
+              <span className="rounded bg-white/15 px-2 py-0.5 text-[10px]">Mặc định</span>
             </div>
           </div>
 
@@ -378,12 +365,96 @@ export default function RestaurantsPage() {
             type="button"
             disabled={items.length === 0}
             onClick={() => navigate('/cart')}
-            className="mt-6 w-full rounded-xl bg-[#246B4B] py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#1d573d] disabled:cursor-not-allowed disabled:opacity-50"
+            className="mt-5 w-full rounded-xl bg-[#246B4B] py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#1d573d] disabled:cursor-not-allowed disabled:opacity-50"
           >
             Thanh toán
           </button>
         </aside>
       </div>
+
+      {/* ==================== MÀN HÌNH NHỎ (MODAL) CHI TIẾT MÓN ĂN ==================== */}
+      {selectedFood && (
+        <div
+          onClick={() => setSelectedFood(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl"
+          >
+            <button
+              type="button"
+              onClick={() => setSelectedFood(null)}
+              className="absolute right-3.5 top-3.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-gray-600 shadow hover:bg-gray-100 hover:text-gray-900"
+              title="Đóng"
+            >
+              ✕
+            </button>
+
+            <img
+              src={selectedFood.image}
+              alt={selectedFood.name}
+              className="h-56 w-full object-cover"
+            />
+
+            <div className="space-y-4 p-6">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="rounded-full bg-emerald-50 px-3 py-0.5 text-xs font-semibold text-[#246B4B]">
+                    {selectedFood.category}
+                  </span>
+                  <span className="text-xs font-bold text-amber-500">
+                    ★ {(selectedFood.rating || 5.0).toFixed(1)}
+                  </span>
+                </div>
+
+                <h3 className="mt-2 text-xl font-extrabold text-gray-900">
+                  {selectedFood.name}
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-gray-600">
+                  {selectedFood.desc || 'Nguyên liệu tươi ngon, chế biến nóng hổi mỗi ngày theo công thức chuẩn vị SPXFood.'}
+                </p>
+              </div>
+
+              <div className="flex items-center justify-between border-t border-gray-100 pt-4">
+                <div>
+                  <span className="text-xs text-gray-400">Đơn giá</span>
+                  <p className="text-lg font-extrabold text-[#246B4B]">
+                    {Number(selectedFood.price).toLocaleString('vi-VN')}đ
+                  </p>
+                </div>
+
+                {/* Bộ chọn số lượng */}
+                <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 p-1">
+                  <button
+                    type="button"
+                    onClick={() => setModalQty((q) => Math.max(1, q - 1))}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-sm font-bold text-gray-700 shadow-sm hover:text-[#246B4B]"
+                  >
+                    −
+                  </button>
+                  <span className="w-7 text-center text-sm font-bold">{modalQty}</span>
+                  <button
+                    type="button"
+                    onClick={() => setModalQty((q) => q + 1)}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#246B4B] text-sm font-bold text-white shadow-sm hover:bg-[#1d573d]"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleConfirmModalAdd}
+                className="w-full rounded-xl bg-[#246B4B] py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#1d573d]"
+              >
+                Thêm vào giỏ • {(selectedFood.price * modalQty).toLocaleString('vi-VN')}đ
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

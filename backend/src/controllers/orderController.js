@@ -41,10 +41,11 @@ export const createOrder = async (req, res) => {
         .json({ success: false, message: "Không xác định được nhà hàng của món ăn" });
     }
 
-    // Đảm bảo userId đúng chuẩn ObjectId
+    // Đảm bảo userId đúng chuẩn ObjectId (ưu tiên user đang đăng nhập nếu có)
+    const rawUserId = req.user?._id || userId;
     let validUserId;
-    if (mongoose.Types.ObjectId.isValid(userId)) {
-      validUserId = userId;
+    if (mongoose.Types.ObjectId.isValid(rawUserId)) {
+      validUserId = rawUserId;
     } else {
       const fallbackUser = await User.findOne();
       validUserId = fallbackUser ? fallbackUser._id : new mongoose.Types.ObjectId();
@@ -88,7 +89,13 @@ export const createOrder = async (req, res) => {
 
 export const getOrders = async (req, res) => {
   try {
-    const data = await Order.find().sort({ createdAt: -1 });
+    const requestedUserId = req.user?._id || req.query.userId;
+    const filter =
+      requestedUserId && mongoose.Types.ObjectId.isValid(requestedUserId)
+        ? { userId: requestedUserId }
+        : {};
+
+    const data = await Order.find(filter).sort({ createdAt: -1 });
     res.json({ success: true, data });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

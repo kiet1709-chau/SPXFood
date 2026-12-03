@@ -113,14 +113,13 @@ function App() {
         <DevLogoutButton />
 
         <Routes>
-          {/* Cụm giao diện Khách hàng (có thanh Navbar và Footer) */}
+          {/* Cụm giao diện Khách hàng công khai (có thanh Navbar và Footer) */}
           <Route element={<CustomerLayout />}>
             <Route path="/" element={<HomePage />} />
             <Route path="/restaurants" element={<RestaurantsPage />} />
             <Route path="/restaurants/:id/menu" element={<MenuPage />} />
             <Route path="/search" element={<SearchPage />} />
             <Route path="/cart" element={<CartPage />} />
-            <Route path="/profile" element={<ProfilePage />} />
           </Route>
 
           {/* Các trang xác thực */}
@@ -140,6 +139,7 @@ function App() {
               <Route element={<CustomerLayout />}>
                 <Route path="/customer" element={<HomePage />} />
                 <Route path="/checkout" element={<CartPage />} />
+                <Route path="/profile" element={<ProfilePage />} />
               </Route>
             </Route>
 
