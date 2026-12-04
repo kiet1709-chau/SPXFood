@@ -1,5 +1,30 @@
 import Restaurant from "../models/Restaurant.js";
 
+function normalizeCoordinates(coordinates) {
+  if (coordinates == null) return null;
+  if (coordinates.lat == null || coordinates.lng == null) {
+    throw new Error("Tọa độ nhà hàng không hợp lệ.");
+  }
+  if (
+    (typeof coordinates.lat === "string" && !coordinates.lat.trim()) ||
+    (typeof coordinates.lng === "string" && !coordinates.lng.trim())
+  ) {
+    throw new Error("Tọa độ nhà hàng không hợp lệ.");
+  }
+
+  const lat = Number(coordinates.lat);
+  const lng = Number(coordinates.lng);
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    Math.abs(lat) > 90 ||
+    Math.abs(lng) > 180
+  ) {
+    throw new Error("Tọa độ nhà hàng không hợp lệ.");
+  }
+  return { lat, lng };
+}
+
 // [PUBLIC - TV1] Lấy danh sách nhà hàng
 export const getRestaurants = async (req, res) => {
   try {
@@ -50,7 +75,18 @@ export const createRestaurant = async (req, res) => {
       });
     }
 
-    const { name, description, category, address, phone, email, logo, coverImage, deliveryTime } = req.body;
+    const {
+      name,
+      description,
+      category,
+      address,
+      phone,
+      email,
+      logo,
+      coverImage,
+      deliveryTime,
+      coordinates,
+    } = req.body;
     if (!name || !category || !address) {
       return res.status(400).json({
         success: false,
@@ -64,6 +100,7 @@ export const createRestaurant = async (req, res) => {
       description,
       category,
       address,
+      coordinates: normalizeCoordinates(coordinates),
       phone,
       email,
       logo,
@@ -73,7 +110,8 @@ export const createRestaurant = async (req, res) => {
 
     res.status(201).json({ success: true, data: created });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    const status = err.message.includes("tọa độ") ? 400 : 500;
+    res.status(status).json({ success: false, message: err.message });
   }
 };
 
@@ -90,6 +128,7 @@ export const updateRestaurant = async (req, res) => {
       "description",
       "category",
       "address",
+      "coordinates",
       "phone",
       "email",
       "logo",
@@ -100,7 +139,10 @@ export const updateRestaurant = async (req, res) => {
 
     allowedFields.forEach((field) => {
       if (req.body[field] !== undefined) {
-        restaurant[field] = req.body[field];
+        restaurant[field] =
+          field === "coordinates"
+            ? normalizeCoordinates(req.body[field])
+            : req.body[field];
       }
     });
 
@@ -113,6 +155,7 @@ export const updateRestaurant = async (req, res) => {
     await restaurant.save();
     res.json({ success: true, data: restaurant });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    const status = err.message.includes("tọa độ") ? 400 : 500;
+    res.status(status).json({ success: false, message: err.message });
   }
 };

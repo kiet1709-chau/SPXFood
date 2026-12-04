@@ -1,4 +1,6 @@
 import api from "@/lib/axios";
+import { withSharedRefresh } from "@/lib/authRefresh";
+import { normalizeRole } from "@/lib/roles";
 
 export const authService = {
   // Đăng ký
@@ -55,7 +57,10 @@ export const authService = {
       withCredentials: true,
     });
 
-    return res.data.user;
+    return {
+      ...res.data.user,
+      role: normalizeRole(res.data.user?.role),
+    };
   },
 
   updateProfile: async ({ address }) => {
@@ -72,15 +77,17 @@ export const authService = {
 
   // Làm mới Access Token
   refresh: async () => {
-    const res = await api.post(
-      "/auth/refresh",
-      {},
-      {
-        withCredentials: true,
-      },
-    );
+    return withSharedRefresh(async () => {
+      const res = await api.post(
+        "/auth/refresh",
+        {},
+        {
+          withCredentials: true,
+        },
+      );
 
-    return res.data.accessToken;
+      return res.data.accessToken;
+    });
   },
 
   // Yêu cầu đặt lại mật khẩu

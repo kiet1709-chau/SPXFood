@@ -1,5 +1,13 @@
 import mongoose from "mongoose";
 
+const coordinatesSchema = new mongoose.Schema(
+  {
+    lat: { type: Number, required: true, min: -90, max: 90 },
+    lng: { type: Number, required: true, min: -180, max: 180 },
+  },
+  { _id: false },
+);
+
 const restaurantSchema = new mongoose.Schema(
   {
     // Tài khoản chủ nhà hàng
@@ -29,6 +37,10 @@ const restaurantSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
+    },
+    coordinates: {
+      type: coordinatesSchema,
+      default: null,
     },
     phone: {
       type: String,

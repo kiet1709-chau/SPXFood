@@ -214,6 +214,7 @@ export const signOut = async (req, res) => {
     return res.status(204).send();
   } catch (error) {
     console.error("Lỗi signOut:", error);
+    res.clearCookie("refreshToken", cookieOptions);
 
     return res.status(500).json({
       message: "Lỗi hệ thống khi đăng xuất.",

@@ -62,6 +62,13 @@ export default function ProfilePage() {
           setOrders(res.data);
         }
       })
+      .catch((error) => {
+        if (active) {
+          toast.error(
+            error.response?.data?.message || "Không thể tải lịch sử đơn hàng.",
+          );
+        }
+      })
       .finally(() => {
         if (active) setLoadingOrders(false);
       });

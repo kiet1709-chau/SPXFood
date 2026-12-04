@@ -5,8 +5,6 @@ import { createOrderApi } from '../services/api';
 
 const PAYMENT_METHODS = [
   { id: 'COD', label: 'Thanh toán khi nhận hàng (COD)', desc: 'Trả tiền mặt trực tiếp cho tài xế SPXFood' },
-  { id: 'BANK_TRANSFER', label: 'Chuyển khoản ngân hàng / QR', desc: 'Quét mã VietQR xác nhận tức thì' },
-  { id: 'EWALLET', label: 'Ví điện tử (MoMo / ZaloPay)', desc: 'Thanh toán nhanh không dùng tiền mặt' }
 ];
 
 export default function CheckoutPage() {

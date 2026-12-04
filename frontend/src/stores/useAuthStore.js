@@ -2,22 +2,34 @@ import { create } from "zustand";
 import { toast } from "sonner";
 import { authService } from "@/services/useAuthService";
 
+let authInitializationPromise = null;
+let authGeneration = 0;
+
 export const useAuthStore = create((set, get) => ({
   accessToken: null,
   user: null,
   loading: false,
+  authStatus: "unknown",
+  authError: null,
 
   // Lưu Access Token
   setAccessToken: (accessToken) => {
-    set({ accessToken });
+    set({ accessToken, authError: null });
+  },
+
+  setUser: (user) => {
+    set({ user });
   },
 
   // Xóa trạng thái đăng nhập
   clearState: () => {
+    authGeneration += 1;
     set({
       accessToken: null,
       user: null,
       loading: false,
+      authStatus: "anonymous",
+      authError: null,
     });
   },
 
@@ -49,7 +61,8 @@ export const useAuthStore = create((set, get) => ({
   // Đăng nhập
   signIn: async (email, password) => {
     try {
-      set({ loading: true });
+      authGeneration += 1;
+      set({ loading: true, authStatus: "loading", authError: null });
 
       const { accessToken } = await authService.signIn(email, password);
 
@@ -148,23 +161,93 @@ export const useAuthStore = create((set, get) => ({
   },
 
   // Lấy thông tin người dùng hiện tại
-  fetchMe: async () => {
+  fetchMe: async (expectedGeneration = null) => {
     try {
       const user = await authService.fetchMe();
 
-      set({ user });
+      if (
+        expectedGeneration !== null &&
+        expectedGeneration !== authGeneration
+      ) {
+        return get().user;
+      }
+
+      set({ user, authStatus: "authenticated", authError: null });
 
       return user;
     } catch (error) {
+      if (
+        expectedGeneration !== null &&
+        expectedGeneration !== authGeneration
+      ) {
+        return get().user;
+      }
+
       console.error("Fetch user error:", error);
 
-      set({
-        user: null,
-        accessToken: null,
-      });
+      if ([401, 403].includes(error.response?.status)) {
+        get().clearState();
+      } else {
+        set({
+          authStatus: "error",
+          authError:
+            error.response?.data?.message ||
+            "Không thể tải thông tin tài khoản.",
+        });
+      }
 
       throw error;
     }
+  },
+
+  initializeAuth: async () => {
+    const current = get();
+    if (
+      current.authStatus === "authenticated" &&
+      current.accessToken &&
+      current.user
+    ) {
+      return current.user;
+    }
+
+    if (authInitializationPromise) return authInitializationPromise;
+
+    const generation = authGeneration;
+    set({ authStatus: "loading", authError: null });
+    authInitializationPromise = (async () => {
+      try {
+        let accessToken = get().accessToken;
+        if (!accessToken) {
+          accessToken = await authService.refresh();
+          if (generation !== authGeneration) return get().user;
+          get().setAccessToken(accessToken);
+        }
+
+        const user = await get().fetchMe(generation);
+        if (generation !== authGeneration) return get().user;
+        set({ authStatus: "authenticated", authError: null });
+        return user;
+      } catch (error) {
+        if (generation !== authGeneration) return get().user;
+
+        if ([401, 403].includes(error.response?.status)) {
+          get().clearState();
+        } else {
+          set({
+            authStatus: "error",
+            authError:
+              error.response?.data?.message ||
+              "Không thể kết nối để khôi phục phiên đăng nhập.",
+          });
+        }
+        return null;
+      } finally {
+        if (generation === authGeneration) set({ loading: false });
+        authInitializationPromise = null;
+      }
+    })();
+
+    return authInitializationPromise;
   },
 
   updateProfile: async (profile) => {
@@ -178,7 +261,7 @@ export const useAuthStore = create((set, get) => ({
   // Làm mới Access Token
   refresh: async () => {
     try {
-      set({ loading: true });
+      set({ loading: true, authStatus: "loading", authError: null });
 
       const { user, fetchMe, setAccessToken } = get();
 
@@ -190,11 +273,21 @@ export const useAuthStore = create((set, get) => ({
         await fetchMe();
       }
 
+      set({ authStatus: "authenticated", authError: null });
       return accessToken;
     } catch (error) {
       console.error("Refresh token error:", error);
 
-      get().clearState();
+      if (error.response?.status === 401) {
+        get().clearState();
+      } else {
+        set({
+          authStatus: "error",
+          authError:
+            error.response?.data?.message ||
+            "Không thể kết nối để khôi phục phiên đăng nhập.",
+        });
+      }
 
       throw error;
     } finally {

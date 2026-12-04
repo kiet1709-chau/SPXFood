@@ -9,7 +9,7 @@ export const adminOnly = (req, res, next) => {
     }
 
     // Kiểm tra vai trò
-    if (req.user.role !== "ADMIN") {
+    if (String(req.user.role || "").trim().toUpperCase() !== "ADMIN") {
       return res.status(403).json({
         message: "Bạn không có quyền truy cập chức năng này.",
       });

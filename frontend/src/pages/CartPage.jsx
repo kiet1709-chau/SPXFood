@@ -20,6 +20,8 @@ export default function CartPage() {
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
+  const [dropoffCoords, setDropoffCoords] = useState(null);
+  const [locating, setLocating] = useState(false);
   const [note, setNote] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('COD');
 
@@ -48,7 +50,33 @@ export default function CartPage() {
     }
 
     setAddress(defaultAddress);
+    setDropoffCoords(null);
     toast.success('Đã áp dụng địa chỉ mặc định.');
+  };
+
+  const useCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      toast.error('Trình duyệt này không hỗ trợ xác định vị trí.');
+      return;
+    }
+
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setDropoffCoords({ lat: coords.latitude, lng: coords.longitude });
+        setLocating(false);
+        toast.success('Đã đính kèm vị trí giao hàng hiện tại.');
+      },
+      (locationError) => {
+        setLocating(false);
+        toast.error(
+          locationError.code === 1
+            ? 'Bạn chưa cấp quyền truy cập vị trí.'
+            : 'Không thể xác định vị trí. Vui lòng thử lại.',
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+    );
   };
 
   const shippingFee = totalAmount === 0 || totalAmount >= 100000 ? 0 : 15000;
@@ -76,6 +104,7 @@ export default function CartPage() {
         customerName: customerName.trim(),
         phone: phone.trim(),
         address: address.trim(),
+        dropoffCoords,
         note: note.trim(),
         paymentMethod,
         items: items.map((item) => ({
@@ -97,8 +126,11 @@ export default function CartPage() {
 
       setCreatedOrder(res.data || res.order || res);
       await refreshCart();
-    } catch {
-      setErrorMsg('Lỗi kết nối máy chủ. Hãy kiểm tra backend đang chạy ở cổng 5001.');
+    } catch (error) {
+      setErrorMsg(
+        error.response?.data?.message ||
+          'Lỗi kết nối máy chủ. Hãy kiểm tra backend đang chạy ở cổng 5001.',
+      );
     } finally {
       setSubmitting(false);
     }
@@ -331,10 +363,28 @@ export default function CartPage() {
                       type="text"
                       required
                       value={address}
-                      onChange={(e) => setAddress(e.target.value)}
+                      onChange={(e) => {
+                        setAddress(e.target.value);
+                        setDropoffCoords(null);
+                      }}
                       placeholder="Số nhà, tên đường, phường/xã, quận/huyện..."
                       className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-[#246B4B] focus:outline-none"
                     />
+                    <div className="mt-2 flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={useCurrentLocation}
+                        disabled={locating}
+                        className="text-xs font-semibold text-[#246B4B] hover:underline disabled:opacity-50"
+                      >
+                        {locating ? 'Đang xác định vị trí...' : 'Đính kèm vị trí hiện tại (tùy chọn)'}
+                      </button>
+                      {dropoffCoords && (
+                        <span className="text-xs text-gray-500">
+                          Đã gắn tọa độ thực tế cho đơn hàng.
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div>

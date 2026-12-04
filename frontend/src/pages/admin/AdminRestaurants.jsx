@@ -7,14 +7,12 @@ import {
   MapPin,
   Phone,
   Mail,
-  Star,
   Eye,
   Power,
   ChevronLeft,
   ChevronRight,
   X,
   LoaderCircle,
-  ImageOff,
   Utensils,
   Filter,
 } from "lucide-react";
@@ -79,6 +77,7 @@ function RestaurantDetailModal({ restaurant, onClose }) {
             <h2 className="text-lg font-bold text-gray-800">
               Chi tiết nhà hàng
             </h2>
+
             <p className="text-sm text-gray-500">
               Thông tin chi tiết nhà hàng trong hệ thống
             </p>
@@ -111,9 +110,11 @@ function RestaurantDetailModal({ restaurant, onClose }) {
               <h3 className="text-xl font-bold text-gray-800">
                 {restaurant.name}
               </h3>
+
               <p className="mt-1 text-sm text-gray-500">
                 {restaurant.category || "Chưa phân loại"}
               </p>
+
               <div className="mt-2">
                 <StatusBadge isActive={restaurant.isActive} />
               </div>
@@ -133,12 +134,15 @@ function RestaurantDetailModal({ restaurant, onClose }) {
               <p className="mb-2 text-xs font-semibold uppercase text-gray-400">
                 Chủ nhà hàng
               </p>
+
               <p className="font-semibold text-gray-800">
                 {getOwnerName(restaurant)}
               </p>
+
               <p className="mt-1 break-all text-sm text-gray-500">
                 {getOwnerEmail(restaurant)}
               </p>
+
               <p className="mt-1 text-sm text-gray-500">
                 {getOwnerPhone(restaurant)}
               </p>
@@ -148,10 +152,12 @@ function RestaurantDetailModal({ restaurant, onClose }) {
               <p className="mb-2 text-xs font-semibold uppercase text-gray-400">
                 Thông tin liên hệ
               </p>
+
               <p className="flex items-center gap-2 text-sm text-gray-700">
                 <Phone size={15} className="shrink-0 text-gray-400" />
                 {restaurant.phone || "Chưa cập nhật"}
               </p>
+
               <p className="mt-2 flex items-center gap-2 break-all text-sm text-gray-700">
                 <Mail size={15} className="shrink-0 text-gray-400" />
                 {restaurant.email || "Chưa cập nhật"}
@@ -162,6 +168,7 @@ function RestaurantDetailModal({ restaurant, onClose }) {
               <p className="mb-2 text-xs font-semibold uppercase text-gray-400">
                 Địa chỉ
               </p>
+
               <p className="flex items-start gap-2 text-sm text-gray-700">
                 <MapPin size={16} className="mt-0.5 shrink-0 text-gray-400" />
                 {restaurant.address || "Chưa cập nhật"}
@@ -172,6 +179,7 @@ function RestaurantDetailModal({ restaurant, onClose }) {
               <p className="mb-2 text-xs font-semibold uppercase text-gray-400">
                 Mô tả
               </p>
+
               <p className="whitespace-pre-wrap text-sm leading-6 text-gray-700">
                 {restaurant.description || "Chưa có mô tả."}
               </p>
@@ -179,27 +187,19 @@ function RestaurantDetailModal({ restaurant, onClose }) {
 
             <div className="rounded-xl bg-gray-50 p-4">
               <p className="mb-2 text-xs font-semibold uppercase text-gray-400">
-                Đánh giá
-              </p>
-              <p className="flex items-center gap-2 font-semibold text-gray-800">
-                <Star size={17} className="fill-yellow-400 text-yellow-400" />
-                {Number(restaurant.rating || 0).toFixed(1)} / 5
-              </p>
-            </div>
-
-            <div className="rounded-xl bg-gray-50 p-4">
-              <p className="mb-2 text-xs font-semibold uppercase text-gray-400">
                 Thời gian giao hàng
               </p>
+
               <p className="font-semibold text-gray-800">
                 {restaurant.deliveryTime || "Chưa cập nhật"}
               </p>
             </div>
 
-            <div className="rounded-xl bg-gray-50 p-4 sm:col-span-2">
+            <div className="rounded-xl bg-gray-50 p-4">
               <p className="mb-2 text-xs font-semibold uppercase text-gray-400">
                 Ngày tạo
               </p>
+
               <p className="text-sm text-gray-700">
                 {formatDate(restaurant.createdAt)}
               </p>
@@ -253,14 +253,17 @@ export default function AdminRestaurants() {
       const data = response.data;
 
       setRestaurants(data.restaurants || []);
+
       setTotalRestaurants(
         data.pagination?.totalRestaurants ?? data.totalRestaurants ?? 0,
       );
+
       setTotalPages(
         Math.max(1, data.pagination?.totalPages ?? data.totalPages ?? 1),
       );
     } catch (error) {
       console.error("Lỗi tải danh sách nhà hàng:", error);
+
       toast.error(
         error.response?.data?.message || "Không thể tải danh sách nhà hàng.",
       );
@@ -312,6 +315,7 @@ export default function AdminRestaurants() {
       setSelectedRestaurant(response.data.restaurant);
     } catch (error) {
       console.error("Lỗi tải chi tiết nhà hàng:", error);
+
       toast.error(
         error.response?.data?.message || "Không thể tải thông tin nhà hàng.",
       );
@@ -345,6 +349,7 @@ export default function AdminRestaurants() {
       await fetchRestaurants();
     } catch (error) {
       console.error("Lỗi cập nhật trạng thái nhà hàng:", error);
+
       toast.error(
         error.response?.data?.message ||
           "Không thể cập nhật trạng thái nhà hàng.",
@@ -360,6 +365,7 @@ export default function AdminRestaurants() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-bold text-gray-800">Quản lý nhà hàng</h1>
+
           <p className="mt-1 text-sm text-gray-500">
             Theo dõi thông tin và trạng thái hoạt động của các nhà hàng.
           </p>
@@ -383,14 +389,17 @@ export default function AdminRestaurants() {
               <p className="text-sm font-medium text-gray-500">
                 Tổng số nhà hàng
               </p>
+
               <p className="mt-2 text-3xl font-bold text-gray-800">
                 {totalRestaurants}
               </p>
             </div>
+
             <div className="rounded-xl bg-green-50 p-3 text-green-600">
               <Store size={24} />
             </div>
           </div>
+
           <p className="mt-3 text-xs text-gray-400">
             Tổng số nhà hàng trong hệ thống
           </p>
@@ -402,14 +411,17 @@ export default function AdminRestaurants() {
               <p className="text-sm font-medium text-gray-500">
                 Đang hoạt động
               </p>
+
               <p className="mt-2 text-3xl font-bold text-green-600">
                 {currentPageStats.active}
               </p>
             </div>
+
             <div className="rounded-xl bg-green-50 p-3 text-green-600">
               <Power size={24} />
             </div>
           </div>
+
           <p className="mt-3 text-xs text-gray-400">
             Số nhà hàng đang hoạt động ở trang hiện tại
           </p>
@@ -419,14 +431,17 @@ export default function AdminRestaurants() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-gray-500">Tạm ngừng</p>
+
               <p className="mt-2 text-3xl font-bold text-gray-600">
                 {currentPageStats.inactive}
               </p>
             </div>
+
             <div className="rounded-xl bg-gray-100 p-3 text-gray-500">
               <Store size={24} />
             </div>
           </div>
+
           <p className="mt-3 text-xs text-gray-400">
             Số nhà hàng tạm ngừng ở trang hiện tại
           </p>
@@ -437,6 +452,7 @@ export default function AdminRestaurants() {
       <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
         <div className="mb-4 flex items-center gap-2">
           <Filter size={18} className="text-green-600" />
+
           <h2 className="font-semibold text-gray-800">Bộ lọc nhà hàng</h2>
         </div>
 
@@ -446,6 +462,7 @@ export default function AdminRestaurants() {
               size={18}
               className="absolute top-1/2 left-3 -translate-y-1/2 text-gray-400"
             />
+
             <input
               type="text"
               value={search}
@@ -481,24 +498,29 @@ export default function AdminRestaurants() {
         <div className="flex flex-col justify-between gap-2 border-b border-gray-100 px-5 py-4 sm:flex-row sm:items-center">
           <div>
             <h2 className="font-semibold text-gray-800">Danh sách nhà hàng</h2>
+
             <p className="mt-1 text-xs text-gray-500">
               Tìm thấy {totalRestaurants} nhà hàng
             </p>
           </div>
+
           <span className="text-xs text-gray-400">
             Trang {page} / {totalPages}
           </span>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1050px] text-left text-sm">
+          <table className="w-full min-w-[900px] text-left text-sm">
             <thead className="bg-gray-50 text-xs uppercase text-gray-500">
               <tr>
                 <th className="px-5 py-4 font-semibold">Nhà hàng</th>
+
                 <th className="px-5 py-4 font-semibold">Chủ nhà hàng</th>
+
                 <th className="px-5 py-4 font-semibold">Liên hệ</th>
-                <th className="px-5 py-4 font-semibold">Đánh giá</th>
+
                 <th className="px-5 py-4 font-semibold">Trạng thái</th>
+
                 <th className="px-5 py-4 text-center font-semibold">
                   Thao tác
                 </th>
@@ -508,24 +530,27 @@ export default function AdminRestaurants() {
             <tbody className="divide-y divide-gray-100">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-16 text-center">
+                  <td colSpan={5} className="px-5 py-16 text-center">
                     <div className="flex flex-col items-center gap-3 text-gray-400">
                       <LoaderCircle
                         size={28}
                         className="animate-spin text-green-600"
                       />
+
                       <span>Đang tải danh sách nhà hàng...</span>
                     </div>
                   </td>
                 </tr>
               ) : restaurants.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-16 text-center">
+                  <td colSpan={5} className="px-5 py-16 text-center">
                     <div className="flex flex-col items-center gap-3 text-gray-400">
                       <Store size={36} />
+
                       <p className="font-medium text-gray-600">
                         Không tìm thấy nhà hàng
                       </p>
+
                       <p className="text-xs">
                         Thử thay đổi từ khóa hoặc bộ lọc.
                       </p>
@@ -556,6 +581,7 @@ export default function AdminRestaurants() {
                           <p className="truncate font-semibold text-gray-800">
                             {restaurant.name}
                           </p>
+
                           <p className="mt-1 text-xs text-gray-500">
                             {restaurant.category || "Chưa phân loại"}
                           </p>
@@ -567,6 +593,7 @@ export default function AdminRestaurants() {
                       <p className="font-medium text-gray-700">
                         {getOwnerName(restaurant)}
                       </p>
+
                       <p className="mt-1 text-xs text-gray-400">
                         {getOwnerEmail(restaurant)}
                       </p>
@@ -576,19 +603,10 @@ export default function AdminRestaurants() {
                       <p className="text-gray-700">
                         {restaurant.phone || getOwnerPhone(restaurant)}
                       </p>
+
                       <p className="mt-1 max-w-[180px] truncate text-xs text-gray-400">
                         {restaurant.address || "Chưa có địa chỉ"}
                       </p>
-                    </td>
-
-                    <td className="px-5 py-4">
-                      <span className="inline-flex items-center gap-1 font-semibold text-gray-700">
-                        <Star
-                          size={15}
-                          className="fill-yellow-400 text-yellow-400"
-                        />
-                        {Number(restaurant.rating || 0).toFixed(1)}
-                      </span>
                     </td>
 
                     <td className="px-5 py-4">
@@ -673,6 +691,7 @@ export default function AdminRestaurants() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
           <div className="flex items-center gap-3 rounded-xl bg-white px-6 py-4 shadow-lg">
             <LoaderCircle size={20} className="animate-spin text-green-600" />
+
             <span className="text-sm font-medium text-gray-700">
               Đang tải thông tin nhà hàng...
             </span>

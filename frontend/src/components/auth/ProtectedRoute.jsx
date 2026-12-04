@@ -1,41 +1,21 @@
 import { useAuthStore } from "@/stores/useAuthStore";
-import { useEffect, useState } from "react";
-import { Navigate, Outlet } from "react-router";
+import { useEffect } from "react";
+import { Link, Navigate, Outlet } from "react-router";
 
 const ProtectedRoute = () => {
-  const { refresh, fetchMe } = useAuthStore();
-  const [starting, setStarting] = useState(true);
+  const initializeAuth = useAuthStore((state) => state.initializeAuth);
+  const authStatus = useAuthStore((state) => state.authStatus);
+  const authError = useAuthStore((state) => state.authError);
+  const accessToken = useAuthStore((state) => state.accessToken);
+  const user = useAuthStore((state) => state.user);
 
   useEffect(() => {
-    const init = async () => {
-      const store = useAuthStore.getState();
+    if (authStatus === "unknown") {
+      initializeAuth();
+    }
+  }, [authStatus, initializeAuth]);
 
-      try {
-        // Chưa có Access Token thì thử khôi phục phiên
-        if (!store.accessToken) {
-          await refresh();
-        }
-
-        // Lấy trạng thái mới nhất
-        const currentState = useAuthStore.getState();
-
-        // Có token nhưng chưa có thông tin User
-        if (currentState.accessToken && !currentState.user) {
-          await fetchMe();
-        }
-      } catch (error) {
-        console.error("Authentication initialization error:", error);
-      } finally {
-        setStarting(false);
-      }
-    };
-
-    init();
-  }, [refresh, fetchMe]);
-
-  const { accessToken, loading } = useAuthStore();
-
-  if (starting || loading) {
+  if (authStatus === "unknown" || authStatus === "loading") {
     return (
       <div className="flex min-h-screen items-center justify-center">
         Đang tải trang...
@@ -43,11 +23,31 @@ const ProtectedRoute = () => {
     );
   }
 
-  if (!accessToken) {
+  if (authStatus === "anonymous") {
     return <Navigate to="/signin" replace />;
   }
 
-  return <Outlet />;
+  if (accessToken && user) {
+    return <Outlet />;
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
+      <p className="text-sm text-muted-foreground">
+        {authError || "Chưa thể xác minh phiên đăng nhập."}
+      </p>
+      <button
+        type="button"
+        onClick={initializeAuth}
+        className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+      >
+        Thử lại
+      </button>
+      <Link to="/signin" className="text-sm font-medium text-primary underline">
+        Đến trang đăng nhập
+      </Link>
+    </div>
+  );
 };
 
 export default ProtectedRoute;

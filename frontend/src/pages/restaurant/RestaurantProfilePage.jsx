@@ -7,6 +7,8 @@ const initialForm = {
   name: "",
   category: "Cơm & Món Việt",
   address: "",
+  latitude: "",
+  longitude: "",
   phone: "",
   email: "",
   deliveryTime: "20-30 phút",
@@ -32,6 +34,8 @@ const RestaurantProfilePage = () => {
         name: data.name || "",
         category: data.category || "Cơm & Món Việt",
         address: data.address || "",
+        latitude: data.coordinates?.lat == null ? "" : String(data.coordinates.lat),
+        longitude: data.coordinates?.lng == null ? "" : String(data.coordinates.lng),
         phone: data.phone || "",
         email: data.email || "",
         deliveryTime: data.deliveryTime || "20-30 phút",
@@ -71,12 +75,31 @@ const RestaurantProfilePage = () => {
 
     try {
       setSaving(true);
+      if ((form.latitude === "") !== (form.longitude === "")) {
+        setSaving(false);
+        return toast.error("Hãy nhập cả vĩ độ và kinh độ.");
+      }
+      const coordinates =
+        form.latitude === "" && form.longitude === ""
+          ? null
+          : { lat: Number(form.latitude), lng: Number(form.longitude) };
+      if (
+        coordinates &&
+        (!Number.isFinite(coordinates.lat) ||
+          !Number.isFinite(coordinates.lng) ||
+          Math.abs(coordinates.lat) > 90 ||
+          Math.abs(coordinates.lng) > 180)
+      ) {
+        setSaving(false);
+        return toast.error("Vui lòng nhập tọa độ hợp lệ.");
+      }
+      const payload = { ...form, coordinates };
       if (restaurant) {
-        const res = await api.put("/restaurants/my-restaurant", form);
+        const res = await api.put("/restaurants/my-restaurant", payload);
         setRestaurant(res.data.data);
         toast.success("Đã cập nhật thông tin nhà hàng!");
       } else {
-        const res = await api.post("/restaurants", form);
+        const res = await api.post("/restaurants", payload);
         setRestaurant(res.data.data);
         toast.success("Đã đăng ký hồ sơ nhà hàng! Vui lòng chờ Admin phê duyệt.");
       }
@@ -217,6 +240,43 @@ const RestaurantProfilePage = () => {
               className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm focus:border-green-600 focus:outline-none"
               required
             />
+          </div>
+
+          <div className="sm:col-span-2 rounded-xl border border-green-100 bg-green-50/60 p-4">
+            <p className="text-sm font-semibold text-gray-800">Vị trí bản đồ (tùy chọn)</p>
+            <p className="mt-1 text-xs text-gray-600">
+              Nhập tọa độ chính xác của nhà hàng để hiển thị điểm lấy hàng trên bản đồ tài xế.
+            </p>
+            <div className="mt-3 grid gap-4 sm:grid-cols-2">
+              <label className="text-xs font-medium text-gray-700">
+                Vĩ độ
+                <input
+                  type="number"
+                  name="latitude"
+                  min="-90"
+                  max="90"
+                  step="any"
+                  value={form.latitude}
+                  onChange={handleChange}
+                  placeholder="Ví dụ: 10.762622"
+                  className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-green-600 focus:outline-none"
+                />
+              </label>
+              <label className="text-xs font-medium text-gray-700">
+                Kinh độ
+                <input
+                  type="number"
+                  name="longitude"
+                  min="-180"
+                  max="180"
+                  step="any"
+                  value={form.longitude}
+                  onChange={handleChange}
+                  placeholder="Ví dụ: 106.660172"
+                  className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-green-600 focus:outline-none"
+                />
+              </label>
+            </div>
           </div>
 
           <div>

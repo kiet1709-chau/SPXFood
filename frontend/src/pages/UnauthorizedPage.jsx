@@ -1,5 +1,4 @@
 import { Link } from "react-router";
-import { Button } from "@/components/ui/button";
 
 const UnauthorizedPage = () => {
   return (
@@ -12,9 +11,12 @@ const UnauthorizedPage = () => {
         Bạn không có quyền truy cập vào trang này.
       </p>
 
-      <Button asChild>
-        <Link to="/">Quay về trang chủ</Link>
-      </Button>
+      <Link
+        to="/"
+        className="inline-flex h-9 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+      >
+        Quay về trang chủ
+      </Link>
     </div>
   );
 };

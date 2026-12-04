@@ -3,7 +3,6 @@ import {
   ShoppingCart,
   Wallet,
   Users,
-  Star,
   ArrowUpRight,
   CalendarDays,
   Store,
@@ -106,13 +105,6 @@ const AdminDashboard = () => {
       icon: Users,
       iconStyle: "bg-blue-50 text-blue-600",
     },
-    {
-      title: "Đánh giá trung bình",
-      value: stats?.averageRating != null ? `${stats.averageRating}/5` : "—",
-      description: "Đánh giá các nhà hàng",
-      icon: Star,
-      iconStyle: "bg-amber-50 text-amber-500",
-    },
   ];
 
   // Đơn hàng gần đây và dữ liệu biểu đồ
@@ -149,7 +141,7 @@ const AdminDashboard = () => {
       )}
 
       {/* Statistics */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {statistics.map((item) => {
           const Icon = item.icon;
 

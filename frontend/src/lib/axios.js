@@ -1,5 +1,6 @@
 import axios from "axios";
 import { useAuthStore } from "@/stores/useAuthStore";
+import { withSharedRefresh } from "@/lib/authRefresh";
 
 const api = axios.create({
   baseURL:
@@ -8,9 +9,6 @@ const api = axios.create({
       : "/api",
   withCredentials: true,
 });
-
-// Dùng chung một request refresh nếu nhiều API cùng hết hạn token
-let refreshPromise = null;
 
 // Các API không cần tự động refresh khi nhận lỗi 401
 const excludedAuthEndpoints = [
@@ -62,36 +60,31 @@ api.interceptors.response.use(
     originalRequest._retry = true;
 
     try {
-      // Nếu chưa có request refresh thì tạo mới
-      if (!refreshPromise) {
-        refreshPromise = api
-          .post("/auth/refresh", {}, { withCredentials: true })
-          .then((res) => {
-            const newAccessToken = res.data.accessToken;
-
-            useAuthStore.getState().setAccessToken(newAccessToken);
-
-            return newAccessToken;
-          })
-          .finally(() => {
-            refreshPromise = null;
-          });
-      }
-
-      // Các request khác sẽ dùng chung kết quả refresh
-      const newAccessToken = await refreshPromise;
+      const newAccessToken = await withSharedRefresh(async () => {
+        const res = await api.post(
+          "/auth/refresh",
+          {},
+          { withCredentials: true },
+        );
+        const token = res.data.accessToken;
+        useAuthStore.getState().setAccessToken(token);
+        return token;
+      });
 
       originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
 
       // Gửi lại request ban đầu
       return api(originalRequest);
     } catch (refreshError) {
-      try {
-        await api.post("/auth/signout", {});
-      } catch (signOutError) {
-        console.error("Sign out after refresh failure:", signOutError);
-      } finally {
+      if (refreshError.response?.status === 401) {
         useAuthStore.getState().clearState();
+      } else {
+        useAuthStore.setState({
+          authStatus: "error",
+          authError:
+            refreshError.response?.data?.message ||
+            "Không thể kết nối để khôi phục phiên đăng nhập.",
+        });
       }
 
       return Promise.reject(refreshError);

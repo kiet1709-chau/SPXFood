@@ -9,9 +9,9 @@ import { protectedRoute } from "../middlewares/authMiddleware.js";
 
 const router = express.Router();
 
-// Public / Customer
-router.get("/", getOrders);
-router.post("/", createOrder);
+// Customer
+router.get("/", protectedRoute, getOrders);
+router.post("/", protectedRoute, createOrder);
 
 // Merchant / Chủ nhà hàng
 router.get("/restaurant", protectedRoute, getRestaurantOrders);

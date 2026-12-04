@@ -1,9 +1,9 @@
-import mongoose from "mongoose";
 import Cart from "../models/Cart.js";
+import DeliveryAssignment from "../models/DeliveryAssignment.js";
 import Food from "../models/Food.js";
 import Order from "../models/Order.js";
 import Restaurant from "../models/Restaurant.js";
-import User from "../models/User.js";
+import { autoAssignDriver } from "../services/deliveryService.js";
 
 export const createOrder = async (req, res) => {
   try {
@@ -12,6 +12,7 @@ export const createOrder = async (req, res) => {
       customerName,
       phone,
       address,
+      dropoffCoords = null,
       note = "",
       paymentMethod = "COD",
       items: bodyItems = [],
@@ -30,6 +31,20 @@ export const createOrder = async (req, res) => {
         .status(400)
         .json({ success: false, message: "Vui lòng nhập đầy đủ thông tin nhận hàng" });
     }
+    if (
+      dropoffCoords &&
+      (typeof dropoffCoords.lat !== "number" ||
+        typeof dropoffCoords.lng !== "number" ||
+        !Number.isFinite(dropoffCoords.lat) ||
+        !Number.isFinite(dropoffCoords.lng) ||
+        Math.abs(Number(dropoffCoords.lat)) > 90 ||
+        Math.abs(Number(dropoffCoords.lng)) > 180)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Tọa độ giao hàng không hợp lệ.",
+      });
+    }
     if (!items || items.length === 0) {
       return res.status(400).json({ success: false, message: "Giỏ hàng đang trống" });
     }
@@ -42,16 +57,12 @@ export const createOrder = async (req, res) => {
     }
 
     // Đảm bảo userId đúng chuẩn ObjectId (ưu tiên user đang đăng nhập nếu có)
-    const rawUserId = req.user?._id || userId;
-    let validUserId;
-    if (mongoose.Types.ObjectId.isValid(rawUserId)) {
-      validUserId = rawUserId;
-    } else {
-      const fallbackUser = await User.findOne();
-      validUserId = fallbackUser ? fallbackUser._id : new mongoose.Types.ObjectId();
+    if (!req.user || String(req.user.role || "").trim().toUpperCase() !== "CUSTOMER") {
+      return res.status(403).json({ success: false, message: "Chỉ khách hàng mới được đặt hàng." });
     }
+    const validUserId = req.user._id;
 
-    const normalizedPayment = paymentMethod === "COD" ? "COD" : "BANK_TRANSFER";
+    const normalizedPayment = "COD";
     const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
     const shippingFee = subtotal >= 100000 ? 0 : 15000;
     const orderCode = `SPX-${Date.now().toString().slice(-6)}`;
@@ -63,6 +74,9 @@ export const createOrder = async (req, res) => {
       customerName,
       phone,
       address,
+      dropoffCoords: dropoffCoords
+        ? { lat: Number(dropoffCoords.lat), lng: Number(dropoffCoords.lng) }
+        : null,
       note,
       paymentMethod: normalizedPayment,
       items,
@@ -89,11 +103,10 @@ export const createOrder = async (req, res) => {
 
 export const getOrders = async (req, res) => {
   try {
-    const requestedUserId = req.user?._id || req.query.userId;
-    const filter =
-      requestedUserId && mongoose.Types.ObjectId.isValid(requestedUserId)
-        ? { userId: requestedUserId }
-        : {};
+    if (!req.user || String(req.user.role || "").trim().toUpperCase() !== "CUSTOMER") {
+      return res.status(403).json({ success: false, message: "Chỉ khách hàng mới xem được đơn đặt của mình." });
+    }
+    const filter = { userId: req.user._id };
 
     const data = await Order.find(filter).sort({ createdAt: -1 });
     res.json({ success: true, data });
@@ -147,6 +160,21 @@ export const updateRestaurantOrderStatus = async (req, res) => {
 
     order.status = status;
     await order.save();
+
+    if (status === "READY_FOR_PICKUP") {
+      await autoAssignDriver(order._id);
+    } else if (status === "REJECTED") {
+      const assignment = await DeliveryAssignment.findOne({ orderId: order._id });
+      if (assignment && assignment.status !== "CANCELLED") {
+        assignment.status = "CANCELLED";
+        assignment.statusHistory.push({
+          status: "CANCELLED",
+          note: "Nhà hàng đã hủy đơn hàng.",
+          timestamp: new Date(),
+        });
+        await assignment.save();
+      }
+    }
 
     res.json({ success: true, data: order });
   } catch (err) {

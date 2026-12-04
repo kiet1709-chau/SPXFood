@@ -43,6 +43,7 @@ export const protectedRoute = async (req, res, next) => {
 
     // Lưu User vào Request
     req.user = user;
+    req.userRole = String(user.role || "").trim().toUpperCase();
 
     next();
   } catch (error) {

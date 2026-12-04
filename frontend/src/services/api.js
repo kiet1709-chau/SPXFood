@@ -1,3 +1,5 @@
+import api from "@/lib/axios";
+
 const API_URL = "http://localhost:5001/api";
 
 async function parseResponse(res) {
@@ -55,23 +57,15 @@ export async function updateCartItemApi(foodId, quantity) {
 }
 
 export async function createOrderApi(payload) {
-  const res = await fetch(`${API_URL}/orders`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify(payload)
-  });
-  return parseResponse(res);
+  const res = await api.post("/orders", payload);
+  return res.data;
 }
 
 export async function fetchOrders(userId = '') {
-  const params = new URLSearchParams();
-  if (userId) params.set('userId', userId);
-  const queryString = params.toString();
-  const res = await fetch(`${API_URL}/orders${queryString ? `?${queryString}` : ''}`, {
-    credentials: 'include'
+  const res = await api.get("/orders", {
+    params: userId ? { userId } : undefined,
   });
-  return parseResponse(res);
+  return res.data;
 }
 
 export async function loginApi(payload) {

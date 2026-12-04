@@ -1,5 +1,7 @@
+import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router";
 import { Toaster } from "sonner";
+import { useAuthStore } from "@/stores/useAuthStore";
 
 // Context giỏ hàng
 import { CartProvider } from "./context/CartContext";
@@ -15,6 +17,10 @@ import MenuPage from "./pages/MenuPage";
 import SearchPage from "./pages/SearchPage";
 import CartPage from "./pages/CartPage";
 import ProfilePage from "./pages/ProfilePage";
+
+// Tài xế & Theo dõi đơn hàng
+import DriverPortal from "./components/DriverPortal";
+import CustomerOrderTracker from "./components/CustomerOrderTracker";
 
 // Các trang xác thực
 import SignUpPage from "@/pages/SignUpPage";
@@ -39,6 +45,7 @@ import AdminDashboard from "@/pages/admin/AdminDashboard";
 import AdminUsers from "@/pages/admin/AdminUsers";
 import AdminRestaurants from "@/pages/admin/AdminRestaurants";
 import AdminOrders from "@/pages/admin/AdminOrders";
+import AdminDrivers from "@/pages/admin/AdminDrivers";
 
 // Layout riêng cho phân hệ Khách hàng
 const CustomerLayout = () => {
@@ -60,17 +67,6 @@ const CustomerLayout = () => {
 };
 
 // Trang tạm cho chức năng chưa hoàn thiện
-const RolePlaceholderPage = ({ title }) => {
-  return (
-    <div className="rounded-2xl border bg-white p-8 shadow-sm">
-      <h1 className="text-2xl font-bold text-gray-800">{title}</h1>
-      <p className="mt-2 text-sm text-gray-500">
-        Trang này đang được phát triển.
-      </p>
-    </div>
-  );
-};
-
 const AdminPlaceholderPage = ({ title }) => {
   return (
     <div className="rounded-2xl border bg-white p-8 shadow-sm">
@@ -82,10 +78,21 @@ const AdminPlaceholderPage = ({ title }) => {
   );
 };
 
+const AuthSessionBootstrap = () => {
+  const initializeAuth = useAuthStore((state) => state.initializeAuth);
+
+  useEffect(() => {
+    initializeAuth();
+  }, [initializeAuth]);
+
+  return null;
+};
+
 function App() {
   return (
     <CartProvider>
       <BrowserRouter>
+        <AuthSessionBootstrap />
         <Toaster
           position="bottom-right"
           richColors
@@ -122,6 +129,9 @@ function App() {
                 <Route path="/checkout" element={<CartPage />} />
                 <Route path="/profile" element={<ProfilePage />} />
               </Route>
+
+              {/* Theo dõi đơn hàng */}
+              <Route path="/track-order" element={<CustomerOrderTracker />} />
             </Route>
 
             {/* RESTAURANT */}
@@ -135,10 +145,7 @@ function App() {
 
             {/* DRIVER */}
             <Route element={<RoleRoute allowedRoles={["DRIVER"]} />}>
-              <Route
-                path="/driver"
-                element={<RolePlaceholderPage title="Trang tài xế" />}
-              />
+              <Route path="/driver" element={<DriverPortal />} />
             </Route>
 
             {/* ADMIN */}
@@ -147,10 +154,7 @@ function App() {
                 <Route index element={<AdminDashboard />} />
                 <Route path="users" element={<AdminUsers />} />
                 <Route path="restaurants" element={<AdminRestaurants />} />
-                <Route
-                  path="drivers"
-                  element={<AdminPlaceholderPage title="Quản lý tài xế" />}
-                />
+                <Route path="drivers" element={<AdminDrivers />} />
                 <Route path="orders" element={<AdminOrders />} />
               </Route>
             </Route>

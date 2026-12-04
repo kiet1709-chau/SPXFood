@@ -10,6 +10,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 
 import { useAuthStore } from "@/stores/useAuthStore";
 import { Link, useNavigate } from "react-router";
+import { normalizeRole } from "@/lib/roles";
 
 // Validation
 const signInSchema = z.object({
@@ -39,7 +40,7 @@ export function SigninForm({ className, ...props }) {
       const user = await signIn(data.email, data.password);
 
       // Chuyển trang theo Role
-      switch (user?.role) {
+      switch (normalizeRole(user?.role)) {
         case "CUSTOMER":
           navigate("/customer", { replace: true });
           break;

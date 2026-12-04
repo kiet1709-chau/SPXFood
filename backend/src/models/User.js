@@ -45,6 +45,18 @@ const userSchema = new mongoose.Schema(
       default: null,
     },
 
+    vehicleType: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    vehiclePlate: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
     role: {
       type: String,
       enum: ["CUSTOMER", "RESTAURANT", "DRIVER", "ADMIN"],

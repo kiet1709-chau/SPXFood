@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import User from "../models/User.js";
 import Restaurant from "../models/Restaurant.js";
 import Order from "../models/Order.js";
+import DeliveryAssignment from "../models/DeliveryAssignment.js";
 
 // ==============================
 // HELPER FUNCTIONS
@@ -154,7 +155,11 @@ export const updateUserStatus = async (req, res) => {
     }
 
     // Không cho Admin tự khóa tài khoản Admin
-    if (user.role === "ADMIN") {
+    if (
+      String(user.role || "")
+        .trim()
+        .toUpperCase() === "ADMIN"
+    ) {
       return res.status(403).json({
         message: "Không thể thay đổi trạng thái tài khoản Admin.",
       });
@@ -333,7 +338,7 @@ export const getAllDrivers = async (req, res) => {
     const { page, limit, skip } = getPagination(req.query);
     const { search = "", isActive = "" } = req.query;
 
-    const filter = { role: "DRIVER" };
+    const filter = { role: { $regex: /^DRIVER$/i } };
 
     if (search.trim()) {
       const keyword = escapeRegex(search.trim());
@@ -391,7 +396,7 @@ export const getDriverById = async (req, res) => {
 
     const driver = await User.findOne({
       _id: driverId,
-      role: "DRIVER",
+      role: { $regex: /^DRIVER$/i },
     })
       .select("-hashedPassword -resetPasswordToken -resetPasswordExpires")
       .lean();
@@ -402,15 +407,16 @@ export const getDriverById = async (req, res) => {
       });
     }
 
-    const assignedOrders = await Order.countDocuments({
-      driverId,
-      status: { $in: ["READY_FOR_PICKUP", "DELIVERING"] },
+    // Đếm tổng số đơn tài xế đã giao thành công
+    const deliveredOrders = await Order.countDocuments({
+      driverId: driver._id,
+      status: "DELIVERED",
     });
 
     return res.status(200).json({
       message: "Lấy thông tin tài xế thành công.",
       driver,
-      assignedOrders,
+      deliveredOrders,
     });
   } catch (error) {
     console.error("Lỗi getDriverById:", error);
@@ -424,8 +430,6 @@ export const getDriverById = async (req, res) => {
 // ==============================
 // 4. GIÁM SÁT ĐƠN HÀNG
 // ==============================
-
-// GET /api/admin/orders
 
 // GET /api/admin/orders
 export const getAllOrders = async (req, res) => {
@@ -609,7 +613,7 @@ export const assignDriver = async (req, res) => {
       Order.findById(orderId),
       User.findOne({
         _id: driverId,
-        role: "DRIVER",
+        role: { $regex: /^DRIVER$/i },
         isActive: true,
       }),
     ]);
@@ -632,8 +636,62 @@ export const assignDriver = async (req, res) => {
       });
     }
 
+    const existingAssignment = await DeliveryAssignment.findOne({
+      orderId: order._id,
+    });
+
+    if (existingAssignment) {
+      if (String(existingAssignment.driverId) === String(driver._id)) {
+        return res.status(200).json({
+          message: "Tài xế này đã được phân công cho đơn hàng.",
+          order,
+        });
+      }
+
+      return res.status(409).json({
+        message:
+          "Đơn hàng đã có phân công giao hàng và không thể phân công lại.",
+      });
+    }
+
+    const restaurant = await Restaurant.findById(order.restaurantId)
+      .select("address coordinates")
+      .lean();
+
+    const previousDriverId = order.driverId;
     order.driverId = driver._id;
     await order.save();
+
+    try {
+      await DeliveryAssignment.create({
+        orderId: order._id,
+        orderCode: order.orderCode,
+        driverId: driver._id,
+        customerName: order.customerName,
+        customerPhone: order.phone,
+        pickupAddress: restaurant?.address || "",
+        pickupCoords: restaurant?.coordinates || null,
+        dropoffAddress: order.address,
+        dropoffCoords: order.dropoffCoords || null,
+        itemsSummary: order.items
+          .map((item) => `${item.quantity}x ${item.name}`)
+          .join(", "),
+        codAmount: order.total,
+        paymentMethod: "COD",
+        status: "ASSIGNED",
+        statusHistory: [
+          {
+            status: "ASSIGNED",
+            note: "Tài xế được Admin phân công.",
+            timestamp: new Date(),
+          },
+        ],
+      });
+    } catch (assignmentError) {
+      order.driverId = previousDriverId;
+      await order.save();
+      throw assignmentError;
+    }
 
     return res.status(200).json({
       message: "Phân công tài xế thành công.",

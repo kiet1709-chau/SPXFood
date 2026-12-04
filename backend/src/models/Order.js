@@ -1,5 +1,13 @@
 import mongoose from "mongoose";
 
+const coordinatesSchema = new mongoose.Schema(
+  {
+    lat: { type: Number, required: true, min: -90, max: 90 },
+    lng: { type: Number, required: true, min: -180, max: 180 },
+  },
+  { _id: false },
+);
+
 // Các món ăn trong đơn hàng
 const orderItemSchema = new mongoose.Schema(
   {
@@ -78,6 +86,10 @@ const orderSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    dropoffCoords: {
+      type: coordinatesSchema,
+      default: null,
+    },
     note: {
       type: String,
       default: "",
@@ -87,7 +99,7 @@ const orderSchema = new mongoose.Schema(
     // Thông tin thanh toán
     paymentMethod: {
       type: String,
-      enum: ["COD", ],
+      enum: ["COD"],
       default: "COD",
     },
     paymentStatus: {
