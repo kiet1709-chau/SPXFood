@@ -23,6 +23,12 @@ const userSchema = new mongoose.Schema(
       trim: true,
     },
 
+    address: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
     hashedPassword: {
       type: String,
       required: true,

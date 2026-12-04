@@ -58,6 +58,18 @@ export const authService = {
     return res.data.user;
   },
 
+  updateProfile: async ({ address }) => {
+    const res = await api.patch(
+      "/users/me",
+      { address },
+      {
+        withCredentials: true,
+      },
+    );
+
+    return res.data.user;
+  },
+
   // Làm mới Access Token
   refresh: async () => {
     const res = await api.post(

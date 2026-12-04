@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router';
+import { toast } from 'sonner';
 import { useCart } from '../context/CartContext';
 import { createOrderApi } from '../services/api';
 import { useAuthStore } from '@/stores/useAuthStore';
@@ -26,19 +27,29 @@ export default function CartPage() {
   const [errorMsg, setErrorMsg] = useState('');
   const [createdOrder, setCreatedOrder] = useState(null);
 
-  // Tự động điền thông tin người nhận nếu đã lưu ở trang Thông tin tài khoản hoặc từ tài khoản đăng nhập
+  // Điền tên và số điện thoại; địa chỉ giao hàng phải do người dùng chọn hoặc nhập.
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('spxfood_profile') || '{}');
       setCustomerName(saved.displayName || user?.fullName || user?.displayName || '');
       setPhone(saved.phone || user?.phone || '');
-      setAddress(saved.address || user?.address || '');
     } catch {
       setCustomerName(user?.fullName || user?.displayName || '');
       setPhone(user?.phone || '');
-      setAddress(user?.address || '');
     }
   }, [user]);
+
+  const applyDefaultAddress = () => {
+    const defaultAddress = user?.address?.trim();
+
+    if (!defaultAddress) {
+      toast.error('Tài khoản chưa có địa chỉ mặc định.');
+      return;
+    }
+
+    setAddress(defaultAddress);
+    toast.success('Đã áp dụng địa chỉ mặc định.');
+  };
 
   const shippingFee = totalAmount === 0 || totalAmount >= 100000 ? 0 : 15000;
   const finalTotal = totalAmount + shippingFee;
@@ -267,9 +278,13 @@ export default function CartPage() {
                     <h2 className="border-l-4 border-[#246B4B] pl-3 text-lg font-bold">
                       2. Thông tin người nhận
                     </h2>
-                    <Link to="/profile" className="text-xs font-semibold text-[#246B4B] hover:underline">
-                      Sửa địa chỉ mặc định
-                    </Link>
+                    <button
+                      type="button"
+                      onClick={applyDefaultAddress}
+                      className="text-xs font-semibold text-[#246B4B] hover:underline"
+                    >
+                      Áp dụng địa chỉ mặc định
+                    </button>
                   </div>
 
                   {errorMsg && (

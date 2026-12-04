@@ -167,6 +167,14 @@ export const useAuthStore = create((set, get) => ({
     }
   },
 
+  updateProfile: async (profile) => {
+    const user = await authService.updateProfile(profile);
+
+    set({ user });
+
+    return user;
+  },
+
   // Làm mới Access Token
   refresh: async () => {
     try {

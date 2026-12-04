@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
+import { toast } from "sonner";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { fetchOrders } from "../services/api";
 
@@ -16,10 +17,12 @@ export default function ProfilePage() {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
   const signOut = useAuthStore((state) => state.signOut);
+  const updateProfile = useAuthStore((state) => state.updateProfile);
 
   // 'overview' (Tổng quan) | 'orders' (Trang phụ xem tất cả lịch sử giao đồ ăn)
   const [activeView, setActiveView] = useState("overview");
   const [isEditing, setIsEditing] = useState(false);
+  const [savingAddress, setSavingAddress] = useState(false);
 
   const [form, setForm] = useState(() => {
     try {
@@ -28,16 +31,24 @@ export default function ProfilePage() {
         displayName: saved.displayName || user?.fullName || user?.displayName || "",
         email: saved.email || user?.email || "",
         phone: saved.phone || user?.phone || "",
-        address: saved.address || user?.address || "",
+        address: user?.address || "",
       };
     } catch {
-      return { displayName: "", email: "", phone: "", address: "" };
+      return {
+        displayName: user?.displayName || "",
+        email: user?.email || "",
+        phone: user?.phone || "",
+        address: user?.address || "",
+      };
     }
   });
-  const [savedToast, setSavedToast] = useState(false);
 
   const [orders, setOrders] = useState([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
+
+  useEffect(() => {
+    setForm((current) => ({ ...current, address: user?.address || "" }));
+  }, [user?.address]);
 
   // Tải lịch sử đơn hàng của người dùng
   useEffect(() => {
@@ -60,12 +71,25 @@ export default function ProfilePage() {
     };
   }, [user]);
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
-    localStorage.setItem("spxfood_profile", JSON.stringify(form));
-    setIsEditing(false);
-    setSavedToast(true);
-    setTimeout(() => setSavedToast(false), 3000);
+    setSavingAddress(true);
+
+    try {
+      const updatedUser = await updateProfile({ address: form.address });
+      const updatedForm = { ...form, address: updatedUser.address || "" };
+
+      localStorage.setItem("spxfood_profile", JSON.stringify(updatedForm));
+      setForm(updatedForm);
+      setIsEditing(false);
+      toast.success("Đã lưu địa chỉ mặc định.");
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Không thể lưu địa chỉ mặc định.",
+      );
+    } finally {
+      setSavingAddress(false);
+    }
   };
 
   const handleLogout = async () => {
@@ -234,11 +258,6 @@ export default function ProfilePage() {
                     Chào mừng bạn quay trở lại với SPXFood 🌿
                   </p>
                 </div>
-                {savedToast && (
-                  <span className="px-3.5 py-1.5 rounded-full bg-white text-[#246B4B] text-xs font-bold shadow-sm">
-                    ✓ Đã lưu thay đổi
-                  </span>
-                )}
               </div>
 
               {/* 2. Khối Thông tin cá nhân (Có nút Edit để mở form sửa) */}
@@ -344,9 +363,10 @@ export default function ProfilePage() {
                     <div className="flex justify-end gap-2 pt-1">
                       <button
                         type="submit"
-                        className="px-5 py-2 rounded-xl bg-[#246B4B] hover:bg-[#1d573d] text-white font-semibold text-xs shadow-sm transition"
+                        disabled={savingAddress}
+                        className="px-5 py-2 rounded-xl bg-[#246B4B] hover:bg-[#1d573d] text-white font-semibold text-xs shadow-sm transition disabled:cursor-not-allowed disabled:opacity-60"
                       >
-                        Lưu thông tin
+                        {savingAddress ? "Đang lưu..." : "Lưu địa chỉ"}
                       </button>
                     </div>
                   </form>
