@@ -87,12 +87,12 @@ const orderSchema = new mongoose.Schema(
     // Thông tin thanh toán
     paymentMethod: {
       type: String,
-      enum: ["COD", "BANK_TRANSFER"],
+      enum: ["COD", ],
       default: "COD",
     },
     paymentStatus: {
       type: String,
-      enum: ["UNPAID", "PAID", "FAILED", "REFUNDED"],
+      enum: ["UNPAID", "PAID"],
       default: "UNPAID",
     },
 
