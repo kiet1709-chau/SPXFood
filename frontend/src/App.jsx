@@ -26,9 +26,10 @@ import RoleRoute from "@/components/auth/RoleRoute";
 // Admin
 import AdminLayout from "@/components/admin/AdminLayout";
 import AdminDashboard from "@/pages/admin/AdminDashboard";
+import AdminUsers from "@/pages/admin/AdminUsers";
+import AdminRestaurants from "@/pages/admin/AdminRestaurants";
+import AdminOrders from "@/pages/admin/AdminOrders";
 
-import { useNavigate } from "react-router";
-import { useAuthStore } from "@/stores/useAuthStore";
 // Trang tạm cho chức năng chưa hoàn thiện
 const RolePlaceholderPage = ({ title }) => {
   return (
@@ -52,29 +53,6 @@ const AdminPlaceholderPage = ({ title }) => {
   );
 };
 
-const DevLogoutButton = () => {
-  const user = useAuthStore((state) => state.user);
-  const signOut = useAuthStore((state) => state.signOut);
-  const navigate = useNavigate();
-
-  const handleLogout = async () => {
-    try {
-      await signOut();
-    } finally {
-      navigate("/signin");
-    }
-  };
-
-  return (
-    <button
-      onClick={handleLogout}
-      className="fixed bottom-6 right-6 z-[9999] rounded-full bg-red-600 px-5 py-3 text-sm font-semibold text-white shadow-xl hover:bg-red-700"
-    >
-      {user ? `Đăng xuất (${user.role})` : "Về trang đăng nhập"}
-    </button>
-  );
-};
-
 function App() {
   return (
     <CartProvider>
@@ -85,7 +63,7 @@ function App() {
           closeButton
           duration={4000}
         />
-        <DevLogoutButton />
+
         <Routes>
           {/* Trang công khai - Khách chưa đăng nhập vẫn truy cập được */}
           <Route path="/" element={<HomePage />} />
@@ -137,25 +115,16 @@ function App() {
               <Route path="/admin" element={<AdminLayout />}>
                 <Route index element={<AdminDashboard />} />
 
-                <Route
-                  path="users"
-                  element={<AdminPlaceholderPage title="Quản lý tài khoản" />}
-                />
+                <Route path="users" element={<AdminUsers />} />
 
-                <Route
-                  path="restaurants"
-                  element={<AdminPlaceholderPage title="Quản lý nhà hàng" />}
-                />
+                <Route path="restaurants" element={<AdminRestaurants />} />
 
                 <Route
                   path="drivers"
                   element={<AdminPlaceholderPage title="Quản lý tài xế" />}
                 />
 
-                <Route
-                  path="orders"
-                  element={<AdminPlaceholderPage title="Quản lý đơn hàng" />}
-                />
+                <Route path="orders" element={<AdminOrders />} />
               </Route>
             </Route>
           </Route>

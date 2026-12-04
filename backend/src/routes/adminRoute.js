@@ -1,6 +1,8 @@
 import express from "express";
 
 import {
+  getDashboardStats,
+
   // Tài khoản
   getAllUsers,
   getUserById,
@@ -9,9 +11,7 @@ import {
   // Nhà hàng
   getAllRestaurants,
   getRestaurantById,
-  updateRestaurantApproval,
   updateRestaurantStatus,
-
   // Tài xế
   getAllDrivers,
   getDriverById,
@@ -19,7 +19,6 @@ import {
   // Đơn hàng
   getAllOrders,
   getOrderById,
-  assignDriver,
 } from "../controllers/adminController.js";
 
 import { protectedRoute } from "../middlewares/authMiddleware.js";
@@ -29,6 +28,8 @@ const router = express.Router();
 
 // Tất cả API Admin đều phải đăng nhập và có role ADMIN
 router.use(protectedRoute, adminOnly);
+// DASHBOARD
+router.get("/dashboard", getDashboardStats);
 
 // ==============================
 // TÀI KHOẢN
@@ -40,9 +41,11 @@ router.patch("/users/:userId/status", updateUserStatus);
 // ==============================
 // NHÀ HÀNG
 // ==============================
+
 router.get("/restaurants", getAllRestaurants);
+
 router.get("/restaurants/:restaurantId", getRestaurantById);
-router.patch("/restaurants/:restaurantId/approval", updateRestaurantApproval);
+
 router.patch("/restaurants/:restaurantId/status", updateRestaurantStatus);
 
 // ==============================
@@ -56,6 +59,5 @@ router.get("/drivers/:driverId", getDriverById);
 // ==============================
 router.get("/orders", getAllOrders);
 router.get("/orders/:orderId", getOrderById);
-router.patch("/orders/:orderId/assign-driver", assignDriver);
 
 export default router;

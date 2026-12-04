@@ -192,10 +192,11 @@ export const updateUserStatus = async (req, res) => {
 export const getAllRestaurants = async (req, res) => {
   try {
     const { page, limit, skip } = getPagination(req.query);
-    const { search = "", approvalStatus = "", isActive = "" } = req.query;
+    const { search = "", isActive = "" } = req.query;
 
     const filter = {};
 
+    // Tìm kiếm theo tên, địa chỉ, danh mục, email và số điện thoại
     if (search.trim()) {
       const keyword = escapeRegex(search.trim());
 
@@ -203,21 +204,12 @@ export const getAllRestaurants = async (req, res) => {
         { name: { $regex: keyword, $options: "i" } },
         { address: { $regex: keyword, $options: "i" } },
         { category: { $regex: keyword, $options: "i" } },
+        { phone: { $regex: keyword, $options: "i" } },
+        { email: { $regex: keyword, $options: "i" } },
       ];
     }
 
-    if (approvalStatus) {
-      const validStatuses = ["PENDING", "APPROVED", "REJECTED"];
-
-      if (!validStatuses.includes(approvalStatus)) {
-        return res.status(400).json({
-          message: "Trạng thái duyệt không hợp lệ.",
-        });
-      }
-
-      filter.approvalStatus = approvalStatus;
-    }
-
+    // Lọc theo trạng thái hoạt động
     if (isActive === "true") filter.isActive = true;
     if (isActive === "false") filter.isActive = false;
 
@@ -285,62 +277,6 @@ export const getRestaurantById = async (req, res) => {
   }
 };
 
-// PATCH /api/admin/restaurants/:restaurantId/approval
-export const updateRestaurantApproval = async (req, res) => {
-  try {
-    const { restaurantId } = req.params;
-    const { approvalStatus, rejectionReason = "" } = req.body;
-
-    if (!isValidId(restaurantId)) {
-      return res.status(400).json({
-        message: "ID nhà hàng không hợp lệ.",
-      });
-    }
-
-    const validStatuses = ["APPROVED", "REJECTED"];
-
-    if (!validStatuses.includes(approvalStatus)) {
-      return res.status(400).json({
-        message: "Trạng thái duyệt không hợp lệ.",
-      });
-    }
-
-    if (approvalStatus === "REJECTED" && !rejectionReason.trim()) {
-      return res.status(400).json({
-        message: "Vui lòng nhập lý do từ chối nhà hàng.",
-      });
-    }
-
-    const restaurant = await Restaurant.findById(restaurantId);
-
-    if (!restaurant) {
-      return res.status(404).json({
-        message: "Không tìm thấy nhà hàng.",
-      });
-    }
-
-    restaurant.approvalStatus = approvalStatus;
-    restaurant.rejectionReason =
-      approvalStatus === "REJECTED" ? rejectionReason.trim() : "";
-
-    await restaurant.save();
-
-    return res.status(200).json({
-      message:
-        approvalStatus === "APPROVED"
-          ? "Duyệt nhà hàng thành công."
-          : "Từ chối nhà hàng thành công.",
-      restaurant,
-    });
-  } catch (error) {
-    console.error("Lỗi updateRestaurantApproval:", error);
-
-    return res.status(500).json({
-      message: "Không thể cập nhật trạng thái duyệt nhà hàng.",
-    });
-  }
-};
-
 // PATCH /api/admin/restaurants/:restaurantId/status
 export const updateRestaurantStatus = async (req, res) => {
   try {
@@ -367,14 +303,9 @@ export const updateRestaurantStatus = async (req, res) => {
       });
     }
 
-    // Không kích hoạt nhà hàng chưa được duyệt
-    if (isActive && restaurant.approvalStatus !== "APPROVED") {
-      return res.status(400).json({
-        message: "Nhà hàng chưa được duyệt nên không thể kích hoạt.",
-      });
-    }
-
+    // Admin được phép khóa hoặc mở hoạt động nhà hàng trực tiếp
     restaurant.isActive = isActive;
+
     await restaurant.save();
 
     return res.status(200).json({
@@ -495,13 +426,14 @@ export const getDriverById = async (req, res) => {
 // ==============================
 
 // GET /api/admin/orders
+
+// GET /api/admin/orders
 export const getAllOrders = async (req, res) => {
   try {
     const { page, limit, skip } = getPagination(req.query);
     const {
       search = "",
       status = "",
-      paymentMethod = "",
       restaurantId = "",
       driverId = "",
     } = req.query;
@@ -511,10 +443,16 @@ export const getAllOrders = async (req, res) => {
     if (search.trim()) {
       const keyword = escapeRegex(search.trim());
 
+      // Tìm thêm theo tên nhà hàng
+      const matchingRestaurants = await Restaurant.find({
+        name: { $regex: keyword, $options: "i" },
+      }).distinct("_id");
+
       filter.$or = [
         { orderCode: { $regex: keyword, $options: "i" } },
         { customerName: { $regex: keyword, $options: "i" } },
         { phone: { $regex: keyword, $options: "i" } },
+        { restaurantId: { $in: matchingRestaurants } },
       ];
     }
 
@@ -539,16 +477,6 @@ export const getAllOrders = async (req, res) => {
       filter.status = status;
     }
 
-    if (paymentMethod) {
-      if (!["COD", "BANK_TRANSFER"].includes(paymentMethod)) {
-        return res.status(400).json({
-          message: "Phương thức thanh toán không hợp lệ.",
-        });
-      }
-
-      filter.paymentMethod = paymentMethod;
-    }
-
     if (restaurantId) {
       if (!isValidId(restaurantId)) {
         return res.status(400).json({
@@ -569,10 +497,10 @@ export const getAllOrders = async (req, res) => {
       filter.driverId = driverId;
     }
 
-    const [orders, totalOrders] = await Promise.all([
+    const [orders, totalOrders, statusStatistics] = await Promise.all([
       Order.find(filter)
         .populate("userId", "displayName email phone")
-        .populate("restaurantId", "name address")
+        .populate("restaurantId", "name address phone")
         .populate("driverId", "displayName phone")
         .sort({ createdAt: -1 })
         .skip(skip)
@@ -580,11 +508,39 @@ export const getAllOrders = async (req, res) => {
         .lean(),
 
       Order.countDocuments(filter),
+
+      // Thống kê toàn bộ đơn hàng, không phụ thuộc bộ lọc trang
+      Order.aggregate([
+        {
+          $group: {
+            _id: "$status",
+            count: { $sum: 1 },
+          },
+        },
+      ]),
     ]);
+
+    const statistics = {
+      totalOrders: 0,
+      PENDING: 0,
+      CONFIRMED: 0,
+      PREPARING: 0,
+      READY_FOR_PICKUP: 0,
+      DELIVERING: 0,
+      DELIVERED: 0,
+      REJECTED: 0,
+      CANCELLED: 0,
+    };
+
+    statusStatistics.forEach((item) => {
+      statistics[item._id] = item.count;
+      statistics.totalOrders += item.count;
+    });
 
     return res.status(200).json({
       message: "Lấy danh sách đơn hàng thành công.",
       orders,
+      statistics,
       pagination: {
         currentPage: page,
         pageLimit: limit,
@@ -688,6 +644,135 @@ export const assignDriver = async (req, res) => {
 
     return res.status(500).json({
       message: "Không thể phân công tài xế.",
+    });
+  }
+};
+
+// ==============================
+// 5. THỐNG KÊ DASHBOARD
+// ==============================
+
+// GET /api/admin/dashboard
+export const getDashboardStats = async (req, res) => {
+  try {
+    // Xác định ngày hiện tại theo múi giờ Việt Nam
+    const todayKey = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Ho_Chi_Minh",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+
+    // Tạo danh sách 7 ngày gần nhất, bao gồm hôm nay
+    const dateCursor = new Date(`${todayKey}T00:00:00Z`);
+    const dateKeys = [];
+
+    for (let i = 6; i >= 0; i--) {
+      const date = new Date(dateCursor);
+      date.setUTCDate(date.getUTCDate() - i);
+      dateKeys.push(date.toISOString().slice(0, 10));
+    }
+
+    const startDate = new Date(`${dateKeys[0]}T00:00:00+07:00`);
+
+    const [
+      totalOrders,
+      totalUsers,
+      revenueResult,
+      ratingResult,
+      recentOrders,
+      orderOverviewResult,
+    ] = await Promise.all([
+      // Tổng số đơn hàng
+      Order.countDocuments(),
+
+      // Tổng số tài khoản
+      User.countDocuments(),
+
+      // Tổng doanh thu từ đơn đã giao thành công
+      Order.aggregate([
+        {
+          $match: {
+            status: "DELIVERED",
+          },
+        },
+        {
+          $group: {
+            _id: null,
+            totalRevenue: { $sum: "$total" },
+          },
+        },
+      ]),
+
+      // Điểm đánh giá trung bình của nhà hàng
+      Restaurant.aggregate([
+        {
+          $group: {
+            _id: null,
+            averageRating: { $avg: "$rating" },
+          },
+        },
+      ]),
+
+      // 5 đơn hàng mới nhất
+      Order.find()
+        .populate("userId", "displayName email")
+        .populate("restaurantId", "name")
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .lean(),
+
+      // Thống kê số đơn được tạo trong 7 ngày gần nhất
+      Order.aggregate([
+        {
+          $match: {
+            createdAt: { $gte: startDate },
+          },
+        },
+        {
+          $group: {
+            _id: {
+              $dateToString: {
+                format: "%Y-%m-%d",
+                date: "$createdAt",
+                timezone: "Asia/Ho_Chi_Minh",
+              },
+            },
+            count: { $sum: 1 },
+          },
+        },
+        {
+          $sort: { _id: 1 },
+        },
+      ]),
+    ]);
+
+    // Bổ sung những ngày không có đơn hàng với giá trị 0
+    const orderOverview = dateKeys.map((date) => {
+      const found = orderOverviewResult.find((item) => item._id === date);
+
+      return {
+        date,
+        count: found ? found.count : 0,
+      };
+    });
+
+    return res.status(200).json({
+      message: "Lấy dữ liệu Dashboard thành công.",
+      statistics: {
+        totalOrders,
+        totalRevenue: revenueResult[0]?.totalRevenue || 0,
+        totalUsers,
+        averageRating: Number((ratingResult[0]?.averageRating || 0).toFixed(1)),
+      },
+      recentOrders,
+      orderOverview,
+    });
+  } catch (error) {
+    console.error("Lỗi getDashboardStats:", error);
+
+    return res.status(500).json({
+      message: "Không thể lấy dữ liệu Dashboard.",
     });
   }
 };

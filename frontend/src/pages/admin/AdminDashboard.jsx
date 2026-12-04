@@ -1,46 +1,19 @@
+import { useEffect, useState } from "react";
 import {
   ShoppingCart,
   Wallet,
   Users,
   Star,
-  TrendingUp,
   ArrowUpRight,
   CalendarDays,
   Store,
   Bike,
+  TrendingUp,
 } from "lucide-react";
 
-const statistics = [
-  {
-    title: "Tổng đơn hàng",
-    value: "—",
-    description: "Tổng đơn hàng toàn hệ thống",
-    icon: ShoppingCart,
-    iconStyle: "bg-green-50 text-green-600",
-  },
-  {
-    title: "Tổng doanh thu",
-    value: "—",
-    description: "Doanh thu toàn hệ thống",
-    icon: Wallet,
-    iconStyle: "bg-emerald-50 text-emerald-600",
-  },
-  {
-    title: "Tổng tài khoản",
-    value: "—",
-    description: "Tất cả người dùng",
-    icon: Users,
-    iconStyle: "bg-blue-50 text-blue-600",
-  },
-  {
-    title: "Đánh giá trung bình",
-    value: "—",
-    description: "Đánh giá các nhà hàng",
-    icon: Star,
-    iconStyle: "bg-amber-50 text-amber-500",
-  },
-];
+import api from "@/lib/axios";
 
+// Trạng thái đơn hàng
 const orderStatuses = {
   PENDING: {
     label: "Chờ xác nhận",
@@ -76,10 +49,78 @@ const orderStatuses = {
   },
 };
 
-// Chưa có API nên dữ liệu đơn hàng đang để trống
-const recentOrders = [];
-
 const AdminDashboard = () => {
+  const [dashboard, setDashboard] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  // Lấy dữ liệu Dashboard từ backend
+  useEffect(() => {
+    const fetchDashboard = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        const response = await api.get("/admin/dashboard");
+
+        setDashboard(response.data);
+      } catch (err) {
+        console.error("Lỗi lấy dữ liệu Dashboard:", err);
+
+        setError(
+          err.response?.data?.message || "Không thể tải dữ liệu Dashboard.",
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchDashboard();
+  }, []);
+
+  // Dữ liệu thống kê
+  const stats = dashboard?.statistics;
+
+  const statistics = [
+    {
+      title: "Tổng đơn hàng",
+      value: stats?.totalOrders ?? "—",
+      description: "Tổng đơn hàng toàn hệ thống",
+      icon: ShoppingCart,
+      iconStyle: "bg-green-50 text-green-600",
+    },
+    {
+      title: "Tổng doanh thu",
+      value:
+        stats?.totalRevenue != null
+          ? `${Number(stats.totalRevenue).toLocaleString("vi-VN")}đ`
+          : "—",
+      description: "Doanh thu từ đơn đã giao",
+      icon: Wallet,
+      iconStyle: "bg-emerald-50 text-emerald-600",
+    },
+    {
+      title: "Tổng tài khoản",
+      value: stats?.totalUsers ?? "—",
+      description: "Tất cả người dùng",
+      icon: Users,
+      iconStyle: "bg-blue-50 text-blue-600",
+    },
+    {
+      title: "Đánh giá trung bình",
+      value: stats?.averageRating != null ? `${stats.averageRating}/5` : "—",
+      description: "Đánh giá các nhà hàng",
+      icon: Star,
+      iconStyle: "bg-amber-50 text-amber-500",
+    },
+  ];
+
+  // Đơn hàng gần đây và dữ liệu biểu đồ
+  const recentOrders = dashboard?.recentOrders || [];
+  const orderOverview = dashboard?.orderOverview || [];
+
+  const maxOrderCount = Math.max(...orderOverview.map((item) => item.count), 1);
+
   return (
     <div className="space-y-6">
       {/* Page heading */}
@@ -92,6 +133,20 @@ const AdminDashboard = () => {
           Tổng quan hoạt động của nền tảng SPXFood
         </p>
       </div>
+
+      {/* Loading */}
+      {loading && (
+        <div className="rounded-lg border border-blue-100 bg-blue-50 p-3 text-sm text-blue-600">
+          Đang tải dữ liệu Dashboard...
+        </div>
+      )}
+
+      {/* Error */}
+      {error && (
+        <div className="rounded-lg border border-red-100 bg-red-50 p-3 text-sm text-red-600">
+          {error}
+        </div>
+      )}
 
       {/* Statistics */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -146,51 +201,65 @@ const AdminDashboard = () => {
             </div>
           </div>
 
-          {/* Chart placeholder until statistics API is available */}
-          <div className="relative">
-            <div className="flex h-64">
-              <div className="flex flex-col justify-between pb-7 pr-3 text-[11px] text-gray-400">
-                <span>—</span>
-                <span>—</span>
-                <span>—</span>
-                <span>—</span>
-                <span>0</span>
-              </div>
+          {/* Chart */}
+          {loading ? (
+            <div className="flex h-64 items-center justify-center text-sm text-gray-400">
+              Đang tải biểu đồ...
+            </div>
+          ) : orderOverview.length > 0 ? (
+            <div>
+              <div className="flex h-64 items-end justify-between gap-3 border-b border-l border-gray-200 px-3 pb-2">
+                {orderOverview.map((item) => {
+                  const height =
+                    item.count === 0 ? 0 : (item.count / maxOrderCount) * 100;
 
-              <div className="relative flex-1 border-b border-l border-gray-200">
-                <div className="absolute inset-0 flex flex-col justify-between">
-                  {[1, 2, 3, 4].map((line) => (
+                  const date = new Date(`${item.date}T00:00:00+07:00`);
+
+                  const label = date.toLocaleDateString("vi-VN", {
+                    weekday: "short",
+                    timeZone: "Asia/Ho_Chi_Minh",
+                  });
+
+                  return (
                     <div
-                      key={line}
-                      className="w-full border-t border-dashed border-gray-100"
-                    />
-                  ))}
-                </div>
+                      key={item.date}
+                      className="flex h-full flex-1 flex-col items-center justify-end gap-2"
+                    >
+                      <span className="text-xs text-gray-500">
+                        {item.count}
+                      </span>
 
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="text-center">
-                    <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-green-50">
-                      <TrendingUp size={22} className="text-green-600" />
+                      <div className="flex h-full w-full items-end justify-center">
+                        <div
+                          className="w-full max-w-10 rounded-t-md bg-green-500 transition-all"
+                          style={{
+                            height: `${height}%`,
+                            minHeight: item.count > 0 ? "4px" : "0",
+                          }}
+                        />
+                      </div>
+
+                      <span className="text-xs text-gray-400">{label}</span>
                     </div>
-
-                    <p className="text-sm font-medium text-gray-600">
-                      Chưa có dữ liệu thống kê
-                    </p>
-
-                    <p className="mt-1 text-xs text-gray-400">
-                      Biểu đồ sẽ được cập nhật khi kết nối API
-                    </p>
-                  </div>
-                </div>
+                  );
+                })}
               </div>
             </div>
+          ) : (
+            <div className="flex h-64 flex-col items-center justify-center text-center">
+              <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-green-50">
+                <TrendingUp size={22} className="text-green-600" />
+              </div>
 
-            <div className="ml-8 mt-2 flex justify-between text-[11px] text-gray-400">
-              {["T2", "T3", "T4", "T5", "T6", "T7", "CN"].map((day) => (
-                <span key={day}>{day}</span>
-              ))}
+              <p className="text-sm font-medium text-gray-600">
+                Chưa có dữ liệu thống kê
+              </p>
+
+              <p className="mt-1 text-xs text-gray-400">
+                Chưa có đơn hàng trong 7 ngày gần đây
+              </p>
             </div>
-          </div>
+          )}
         </section>
 
         {/* Recent orders */}
@@ -218,14 +287,26 @@ const AdminDashboard = () => {
               <thead>
                 <tr className="border-b border-gray-100 text-xs text-gray-400">
                   <th className="px-2 py-3 font-medium">Mã đơn</th>
+
                   <th className="px-2 py-3 font-medium">Khách hàng</th>
+
                   <th className="px-2 py-3 font-medium">Tổng tiền</th>
+
                   <th className="px-2 py-3 font-medium">Trạng thái</th>
                 </tr>
               </thead>
 
               <tbody>
-                {recentOrders.length > 0 ? (
+                {loading ? (
+                  <tr>
+                    <td
+                      colSpan={4}
+                      className="px-4 py-12 text-center text-sm text-gray-400"
+                    >
+                      Đang tải đơn hàng...
+                    </td>
+                  </tr>
+                ) : recentOrders.length > 0 ? (
                   recentOrders.map((order) => {
                     const status = orderStatuses[order.status] || {
                       label: order.status,
@@ -242,7 +323,9 @@ const AdminDashboard = () => {
                         </td>
 
                         <td className="px-2 py-4 text-gray-600">
-                          {order.customerName}
+                          {order.customerName ||
+                            order.userId?.displayName ||
+                            "Khách hàng"}
                         </td>
 
                         <td className="px-2 py-4 font-medium text-gray-700">
@@ -301,6 +384,7 @@ const AdminDashboard = () => {
 
             <div>
               <p className="text-sm font-semibold text-gray-800">Nhà hàng</p>
+
               <p className="text-xs text-gray-400">Quản lý nhà hàng</p>
             </div>
           </a>
@@ -315,6 +399,7 @@ const AdminDashboard = () => {
 
             <div>
               <p className="text-sm font-semibold text-gray-800">Tài xế</p>
+
               <p className="text-xs text-gray-400">Quản lý tài xế</p>
             </div>
           </a>
@@ -329,6 +414,7 @@ const AdminDashboard = () => {
 
             <div>
               <p className="text-sm font-semibold text-gray-800">Tài khoản</p>
+
               <p className="text-xs text-gray-400">Quản lý người dùng</p>
             </div>
           </a>
