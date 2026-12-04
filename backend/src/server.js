@@ -20,8 +20,18 @@ import foodRoute from "./routes/foodRoute.js";
 import cartRoute from "./routes/cartRoute.js";
 import orderRoute from "./routes/orderRoute.js";
 
+import deliveryRoute from "./routes/deliveryRoutes.js";
+
 const app = express();
 const PORT = process.env.PORT || 5001;
+const allowedOrigins = new Set([
+  process.env.CLIENT_URL || "http://localhost:5173",
+]);
+
+if (process.env.NODE_ENV !== "production") {
+  allowedOrigins.add("http://localhost:5173");
+  allowedOrigins.add("http://127.0.0.1:5173");
+}
 
 // Middlewares
 app.use(express.json());
@@ -29,7 +39,14 @@ app.use(cookieParser());
 
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || "http://localhost:5173",
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.has(origin)) {
+        callback(null, true);
+        return;
+      }
+
+      callback(new Error("Origin is not allowed by CORS"));
+    },
     credentials: true,
   }),
 );
@@ -46,6 +63,9 @@ app.use("/api/users", userRoute);
 
 // Admin routes
 app.use("/api/admin", adminRoute);
+
+// Driver & Delivery Tracking routes
+app.use("/api/deliveries", deliveryRoute);
 
 // Khởi động server sau khi kết nối MongoDB
 connectDB()

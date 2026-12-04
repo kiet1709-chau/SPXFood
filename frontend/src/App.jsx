@@ -11,7 +11,9 @@ import MenuPage from "./pages/MenuPage";
 import SearchPage from "./pages/SearchPage";
 import CartPage from "./pages/CartPage";
 import CheckoutPage from "./pages/CheckoutPage";
-
+//Tài xế & Theo dõi đơn hàng
+import DriverPortal from "./components/DriverPortal";
+import CustomerOrderTracker from "./components/CustomerOrderTracker";
 // Các trang xác thực
 import SignUpPage from "@/pages/SignUpPage";
 import SigninPage from "@/pages/SignInPage";
@@ -114,6 +116,8 @@ function App() {
 
               {/* Thanh toán yêu cầu đăng nhập */}
               <Route path="/checkout" element={<CheckoutPage />} />
+              {/* Theo dõi đơn hàng */}
+              <Route path="/track-order" element={<CustomerOrderTracker />} />
             </Route>
 
             {/* RESTAURANT */}
@@ -126,10 +130,7 @@ function App() {
 
             {/* DRIVER */}
             <Route element={<RoleRoute allowedRoles={["DRIVER"]} />}>
-              <Route
-                path="/driver"
-                element={<RolePlaceholderPage title="Trang tài xế" />}
-              />
+              <Route path="/driver" element={<DriverPortal />} />
             </Route>
 
             {/* ADMIN */}
