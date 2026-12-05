@@ -180,6 +180,14 @@ export default function CartPage() {
             </div>
 
             <div className="mt-6 flex flex-wrap justify-center gap-3">
+              {createdOrder?.orderCode && (
+                <Link
+                  to={`/track-order?orderCode=${encodeURIComponent(createdOrder.orderCode)}`}
+                  className="rounded-xl border border-[#246B4B] bg-white px-6 py-2.5 text-sm font-semibold text-[#246B4B] transition hover:bg-emerald-50"
+                >
+                  Theo dõi đơn hàng
+                </Link>
+              )}
               <Link
                 to="/profile"
                 className="rounded-xl bg-[#246B4B] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1d573d]"

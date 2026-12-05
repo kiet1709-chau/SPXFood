@@ -150,6 +150,16 @@ const orderSchema = new mongoose.Schema(
       ],
       default: "PENDING",
     },
+    confirmedAt: { type: Date, default: null },
+    preparingAt: { type: Date, default: null },
+    readyForPickupAt: { type: Date, default: null },
+    pickedUpAt: { type: Date, default: null },
+    deliveringAt: { type: Date, default: null },
+    deliveredAt: { type: Date, default: null },
+    cancelledAt: { type: Date, default: null },
+    cancellationReason: { type: String, default: "", trim: true },
+    rejectedAt: { type: Date, default: null },
+    rejectionReason: { type: String, default: "", trim: true },
   },
   { timestamps: true }
 );

@@ -2,15 +2,17 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { useAuthStore } from "@/stores/useAuthStore";
-import { fetchOrders } from "../services/api";
+import { fetchOrders, cancelOrderApi } from "../services/api";
 
 const STATUS_MAP = {
   PENDING: { label: "Chờ xác nhận", color: "bg-amber-50 text-amber-700" },
   CONFIRMED: { label: "Đã xác nhận", color: "bg-blue-50 text-blue-700" },
   PREPARING: { label: "Đang chuẩn bị", color: "bg-indigo-50 text-indigo-700" },
   READY_FOR_PICKUP: { label: "Đang giao hàng", color: "bg-purple-50 text-purple-700" },
+  DELIVERING: { label: "Đang giao hàng", color: "bg-purple-50 text-purple-700" },
   DELIVERED: { label: "Đã giao", color: "bg-emerald-50 text-[#246B4B]" },
-  REJECTED: { label: "Đã hủy", color: "bg-red-50 text-red-600" },
+  REJECTED: { label: "Nhà hàng đã từ chối", color: "bg-red-50 text-red-600" },
+  CANCELLED: { label: "Đã hủy", color: "bg-gray-100 text-gray-600" },
 };
 
 export default function ProfilePage() {
@@ -45,6 +47,9 @@ export default function ProfilePage() {
 
   const [orders, setOrders] = useState([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
     setForm((current) => ({ ...current, address: user?.address || "" }));
@@ -108,6 +113,31 @@ export default function ProfilePage() {
     }
   };
 
+  const handleCancelOrder = async () => {
+    if (!cancelTarget) return;
+    setCancelling(true);
+    try {
+      const response = await cancelOrderApi(cancelTarget._id, cancelReason);
+      if (!response.success) {
+        throw new Error(response.message || "Không thể hủy đơn hàng.");
+      }
+      setOrders((current) =>
+        current.map((order) =>
+          String(order._id) === String(cancelTarget._id)
+            ? { ...order, ...response.data }
+            : order,
+        ),
+      );
+      toast.success("Đã hủy đơn hàng.");
+      setCancelTarget(null);
+      setCancelReason("");
+    } catch (error) {
+      toast.error(error.response?.data?.message || error.message || "Không thể hủy đơn hàng.");
+    } finally {
+      setCancelling(false);
+    }
+  };
+
   const renderOrderCard = (order) => {
     const firstItem = order.items?.[0] || {};
     const totalItems = (order.items || []).reduce((sum, i) => sum + (i.quantity || 1), 0);
@@ -155,7 +185,7 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between sm:justify-end gap-4">
+        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2">
           <span
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${statusInfo.color}`}
           >
@@ -166,6 +196,29 @@ export default function ProfilePage() {
           <span className="text-sm font-extrabold text-gray-900">
             {Number(order.total || 0).toLocaleString("vi-VN")}đ
           </span>
+
+          {order.orderCode && (
+            <button
+              type="button"
+              onClick={() => navigate(`/track-order?orderCode=${encodeURIComponent(order.orderCode)}`)}
+              className="rounded-full border border-emerald-200 px-3 py-1.5 text-xs font-bold text-[#246B4B] hover:bg-emerald-50"
+            >
+              Theo dõi
+            </button>
+          )}
+
+          {["PENDING", "CONFIRMED"].includes(order.status) && (
+            <button
+              type="button"
+              onClick={() => {
+                setCancelTarget(order);
+                setCancelReason("");
+              }}
+              className="rounded-full border border-red-200 px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50"
+            >
+              Hủy đơn hàng
+            </button>
+          )}
         </div>
       </div>
     );
@@ -449,6 +502,80 @@ export default function ProfilePage() {
           )}
         </div>
       </div>
+      {cancelTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cancel-order-title"
+            className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl"
+          >
+            <h3 id="cancel-order-title" className="text-lg font-bold text-gray-900">
+              Hủy đơn hàng #{cancelTarget.orderCode}
+            </h3>
+            <p className="mt-2 text-sm text-gray-600">
+              Bạn có chắc chắn muốn hủy đơn hàng này không?
+            </p>
+            <label className="mt-4 block text-xs font-semibold text-gray-700">
+              Lý do hủy
+              <select
+                value={
+                  ["Tôi muốn thay đổi địa chỉ giao hàng", "Tôi muốn đổi món", "Tôi đặt nhầm đơn"].includes(cancelReason)
+                    ? cancelReason
+                    : cancelReason
+                      ? "OTHER"
+                      : ""
+                }
+                onChange={(event) => {
+                  if (event.target.value === "OTHER") {
+                    setCancelReason("");
+                  } else {
+                    setCancelReason(event.target.value);
+                  }
+                }}
+                className="mt-1.5 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm"
+              >
+                <option value="">Chọn lý do</option>
+                <option value="Tôi muốn thay đổi địa chỉ giao hàng">Tôi muốn thay đổi địa chỉ giao hàng</option>
+                <option value="Tôi muốn đổi món">Tôi muốn đổi món</option>
+                <option value="Tôi đặt nhầm đơn">Tôi đặt nhầm đơn</option>
+                <option value="OTHER">Lý do khác</option>
+              </select>
+            </label>
+            {(!["", "Tôi muốn thay đổi địa chỉ giao hàng", "Tôi muốn đổi món", "Tôi đặt nhầm đơn"].includes(cancelReason) ||
+              cancelReason === "") && (
+              <textarea
+                rows={3}
+                value={cancelReason}
+                onChange={(event) => setCancelReason(event.target.value)}
+                placeholder="Nhập lý do hủy..."
+                className="mt-3 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm"
+              />
+            )}
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={cancelling}
+                onClick={() => {
+                  setCancelTarget(null);
+                  setCancelReason("");
+                }}
+                className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700"
+              >
+                Quay lại
+              </button>
+              <button
+                type="button"
+                disabled={cancelling}
+                onClick={handleCancelOrder}
+                className="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+              >
+                {cancelling ? "Đang hủy..." : "Xác nhận hủy"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

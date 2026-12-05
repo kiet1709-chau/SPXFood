@@ -156,7 +156,11 @@ export async function listAssignments(authUser, status = "ALL") {
     throw new Error("Chỉ tài xế mới có thể xem danh sách giao hàng.");
   }
   const filter = { driverId: authUser._id };
-  if (status && status !== "ALL") filter.status = status;
+  if (status && status !== "ALL") {
+    filter.status = status;
+  } else {
+    filter.status = { $ne: "CANCELLED" };
+  }
   const docs = await DeliveryAssignment.find(filter)
     .populate({
       path: "orderId",
@@ -193,6 +197,9 @@ export async function updateAssignmentStatus(authUser, orderCode, payload = {}) 
   }
 
   const order = assignment.orderId;
+  if (["CANCELLED", "REJECTED", "DELIVERED"].includes(order.status)) {
+    throw new Error("Đơn hàng đã kết thúc, không thể cập nhật tiến độ.");
+  }
   const status = payload.status;
   const note = typeof payload.note === "string" ? payload.note.trim() : "";
   const allowed = {
@@ -207,7 +214,10 @@ export async function updateAssignmentStatus(authUser, orderCode, payload = {}) 
   }
 
   if (status === "PICKED_UP") {
-    assignment.pickedUpAt = new Date();
+    const now = new Date();
+    assignment.pickedUpAt = assignment.pickedUpAt || now;
+    if (!order.pickedUpAt) order.pickedUpAt = now;
+    await order.save();
   }
   if (status === "DELIVERED") {
     if (payload.isPaid !== true) {
@@ -219,12 +229,16 @@ export async function updateAssignmentStatus(authUser, orderCode, payload = {}) 
     if (order.paymentStatus !== "PAID") {
       order.paymentStatus = "PAID";
     }
+    const now = new Date();
+    if (!order.deliveringAt) order.deliveringAt = now;
     order.status = "DELIVERED";
+    if (!order.deliveredAt) order.deliveredAt = now;
     await order.save();
-    assignment.completedAt = new Date();
+    assignment.completedAt = now;
     assignment.isPaid = true;
-    assignment.paidAt = new Date();
-  } else if (status === "PICKED_UP" || status === "DELIVERING") {
+    assignment.paidAt = now;
+  } else if (status === "DELIVERING") {
+    if (!order.deliveringAt) order.deliveringAt = new Date();
     order.status = "DELIVERING";
     await order.save();
   } else if (status === "FAILED") {
@@ -254,6 +268,39 @@ export async function trackOrderByCode(authUser, orderCode) {
   const assignment = await DeliveryAssignment.findOne({ orderId: order._id })
     .populate("driverId", "displayName phone avatarUrl vehicleType vehiclePlate")
     .lean();
+  const orderStatus = order.status;
+  const effectiveStatus =
+    orderStatus === "CANCELLED" || orderStatus === "REJECTED"
+      ? orderStatus
+      : assignment?.status && ["ASSIGNED", "PICKED_UP", "DELIVERING", "DELIVERED", "FAILED", "RETURNING", "RETURNED", "CANCELLED"].includes(assignment.status)
+        ? assignment.status
+        : orderStatus;
+
+  const statusHistory = [];
+  const orderMilestones = [
+    ["CONFIRMED", order.confirmedAt],
+    ["PREPARING", order.preparingAt],
+    ["READY_FOR_PICKUP", order.readyForPickupAt],
+    ["PICKED_UP", order.pickedUpAt],
+    ["DELIVERING", order.deliveringAt],
+    ["DELIVERED", order.deliveredAt],
+  ];
+  orderMilestones.forEach(([status, timestamp]) => {
+    if (timestamp) statusHistory.push({ status, timestamp, note: "" });
+  });
+  if (orderStatus === "CANCELLED" && order.cancelledAt) {
+    statusHistory.push({ status: "CANCELLED", timestamp: order.cancelledAt, note: order.cancellationReason || "Khách hàng đã hủy đơn hàng." });
+  }
+  if (orderStatus === "REJECTED" && order.rejectedAt) {
+    statusHistory.push({ status: "REJECTED", timestamp: order.rejectedAt, note: order.rejectionReason || "Nhà hàng đã từ chối đơn hàng." });
+  }
+  for (const entry of assignment?.statusHistory || []) {
+    if (!statusHistory.some((item) => item.status === entry.status && String(item.timestamp) === String(entry.timestamp))) {
+      statusHistory.push(entry);
+    }
+  }
+  statusHistory.sort((a, b) => new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime());
+
   return {
     ...order,
     orderId: order._id,
@@ -265,8 +312,10 @@ export async function trackOrderByCode(authUser, orderCode) {
     driverCoords: assignment?.driverCoords || null,
     codAmount: order.total,
     itemsSummary: order.items.map((item) => `${item.quantity}x ${item.name}`).join(", "),
-    status: assignment?.status || order.status,
-    statusHistory: assignment?.statusHistory || [],
+    status: effectiveStatus,
+    orderStatus,
+    deliveryStatus: assignment?.status || null,
+    statusHistory,
     isPaid: order.paymentStatus === "PAID",
     paymentMethod: order.paymentMethod,
     driverName: assignment?.driverId?.displayName || "",

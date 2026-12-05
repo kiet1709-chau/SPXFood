@@ -68,6 +68,11 @@ export async function fetchOrders(userId = '') {
   return res.data;
 }
 
+export async function cancelOrderApi(orderId, reason) {
+  const res = await api.patch(`/orders/${encodeURIComponent(orderId)}/cancel`, { reason });
+  return res.data;
+}
+
 export async function loginApi(payload) {
   const res = await fetch(`${API_URL}/auth/signin`, {
     method: 'POST',

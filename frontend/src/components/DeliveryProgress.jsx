@@ -40,7 +40,11 @@ const RETURN_STEPS = [
 ];
 
 const STATUS_LABELS = {
-  PENDING: "Chờ tài xế nhận đơn",
+  PENDING: "Đơn đang chờ xác nhận",
+  CONFIRMED: "Đơn đã xác nhận",
+  PREPARING: "Nhà hàng đang chuẩn bị",
+  REJECTED: "Nhà hàng đã từ chối đơn hàng",
+  READY_FOR_PICKUP: "Nhà hàng đã chuẩn bị xong",
   ASSIGNED: "Tài xế đang đến nhà hàng",
   READY_FOR_PICKUP: "Nhà hàng đã chuẩn bị xong",
   PICKED_UP: "Tài xế đã lấy món",
@@ -111,6 +115,7 @@ export default function DeliveryProgress({
   className = "",
 }) {
   const isCancelled = status === "CANCELLED";
+  const isRejected = status === "REJECTED";
   const cancelledHistory = isCancelled
     ? history.filter((entry) => entry.status !== "CANCELLED")
     : [];
@@ -122,14 +127,21 @@ export default function DeliveryProgress({
   const returnIndex = RETURN_STEPS.findIndex(
     (step) => step.status === resolvedStatus,
   );
+  const statusIndex = {
+    PENDING: -1,
+    CONFIRMED: 0,
+    PREPARING: 0,
+    READY_FOR_PICKUP: 1,
+    ASSIGNED: 1,
+    PICKED_UP: 3,
+    DELIVERING: 4,
+    DELIVERED: 5,
+  };
   const currentStepIndex = isReturnFlow
     ? DELIVERY_STEPS.findIndex((step) => step.status === "DELIVERING")
-    : Math.max(
-        0,
-        DELIVERY_STEPS.findIndex((step) => step.status === resolvedStatus),
-      );
+    : (statusIndex[resolvedStatus] ?? -1);
   const percent = Math.round(
-    (currentStepIndex / (DELIVERY_STEPS.length - 1)) * 100,
+    (Math.max(0, currentStepIndex) / (DELIVERY_STEPS.length - 1)) * 100,
   );
   const currentLabel = STATUS_LABELS[status] || STATUS_LABELS[resolvedStatus];
   const returnPercent = Math.round(
@@ -168,6 +180,11 @@ export default function DeliveryProgress({
       {isCancelled && (
         <p className="mt-3 rounded-lg bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive">
           Đơn hàng đã bị hủy.
+        </p>
+      )}
+      {isRejected && (
+        <p className="mt-3 rounded-lg bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive">
+          Nhà hàng đã từ chối đơn hàng.
         </p>
       )}
 
