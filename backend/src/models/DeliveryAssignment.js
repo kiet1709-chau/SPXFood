@@ -56,6 +56,7 @@ const deliveryAssignmentSchema = new mongoose.Schema(
     failureReason: { type: String, default: "" },
     statusHistory: { type: [statusHistorySchema], default: [] },
     assignedAt: { type: Date, default: Date.now },
+    queuePosition: { type: Number, default: 1, min: 1 },
     acceptedAt: { type: Date, default: null },
     pickedUpAt: { type: Date, default: null },
     completedAt: { type: Date, default: null },

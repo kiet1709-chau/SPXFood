@@ -43,19 +43,19 @@ const getOwnerPhone = (restaurant) => {
   return restaurant?.ownerId?.phone || "—";
 };
 
-function StatusBadge({ isActive }) {
+function AccountStatusBadge({ isActive }) {
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-        isActive ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600"
+        isActive ? "bg-green-100 text-green-700" : "bg-red-50 text-red-600"
       }`}
     >
       <span
         className={`h-1.5 w-1.5 rounded-full ${
-          isActive ? "bg-green-500" : "bg-gray-400"
+          isActive ? "bg-green-500" : "bg-red-500"
         }`}
       />
-      {isActive ? "Đang hoạt động" : "Tạm ngừng"}
+      {isActive ? "Đang hoạt động" : "Đã bị khóa"}
     </span>
   );
 }
@@ -116,7 +116,7 @@ function RestaurantDetailModal({ restaurant, onClose }) {
               </p>
 
               <div className="mt-2">
-                <StatusBadge isActive={restaurant.isActive} />
+                <AccountStatusBadge isActive={restaurant.isActive} />
               </div>
             </div>
           </div>
@@ -278,8 +278,8 @@ export default function AdminRestaurants() {
 
   const currentPageStats = useMemo(() => {
     return {
-      active: restaurants.filter((item) => item.isActive).length,
-      inactive: restaurants.filter((item) => !item.isActive).length,
+      active: restaurants.filter((item) => item.isActive === true).length,
+      locked: restaurants.filter((item) => item.isActive === false).length,
     };
   }, [restaurants]);
 
@@ -329,8 +329,8 @@ export default function AdminRestaurants() {
 
     const confirmed = window.confirm(
       nextStatus
-        ? `Bạn có chắc muốn mở hoạt động cho nhà hàng "${restaurant.name}"?`
-        : `Bạn có chắc muốn tạm ngừng nhà hàng "${restaurant.name}"?`,
+        ? `Bạn có chắc muốn mở khóa tài khoản nhà hàng "${restaurant.name}"?`
+        : `Bạn có chắc muốn khóa tài khoản nhà hàng "${restaurant.name}"?`,
     );
 
     if (!confirmed) return;
@@ -343,7 +343,9 @@ export default function AdminRestaurants() {
       });
 
       toast.success(
-        nextStatus ? "Đã mở hoạt động nhà hàng." : "Đã tạm ngừng nhà hàng.",
+        nextStatus
+          ? "Đã mở khóa tài khoản nhà hàng."
+          : "Đã khóa tài khoản nhà hàng.",
       );
 
       await fetchRestaurants();
@@ -423,17 +425,19 @@ export default function AdminRestaurants() {
           </div>
 
           <p className="mt-3 text-xs text-gray-400">
-            Số nhà hàng đang hoạt động ở trang hiện tại
+            Số tài khoản nhà hàng đang hoạt động ở trang hiện tại
           </p>
         </div>
 
         <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500">Tạm ngừng</p>
+              <p className="text-sm font-medium text-gray-500">
+                Đã bị khóa
+              </p>
 
               <p className="mt-2 text-3xl font-bold text-gray-600">
-                {currentPageStats.inactive}
+                {currentPageStats.locked}
               </p>
             </div>
 
@@ -443,7 +447,7 @@ export default function AdminRestaurants() {
           </div>
 
           <p className="mt-3 text-xs text-gray-400">
-            Số nhà hàng tạm ngừng ở trang hiện tại
+            Số tài khoản nhà hàng bị khóa ở trang hiện tại
           </p>
         </div>
       </div>
@@ -477,9 +481,9 @@ export default function AdminRestaurants() {
             onChange={(event) => handleStatusFilterChange(event.target.value)}
             className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm text-gray-700 outline-none transition focus:border-green-500 focus:ring-2 focus:ring-green-100 lg:w-52"
           >
-            <option value="all">Tất cả trạng thái</option>
-            <option value="true">Đang hoạt động</option>
-            <option value="false">Tạm ngừng</option>
+            <option value="all">Tất cả trạng thái tài khoản</option>
+            <option value="true">Tài khoản hoạt động</option>
+            <option value="false">Tài khoản đã khóa</option>
           </select>
 
           <button
@@ -519,7 +523,7 @@ export default function AdminRestaurants() {
 
                 <th className="px-5 py-4 font-semibold">Liên hệ</th>
 
-                <th className="px-5 py-4 font-semibold">Trạng thái</th>
+                <th className="px-5 py-4 font-semibold">Trạng thái tài khoản</th>
 
                 <th className="px-5 py-4 text-center font-semibold">
                   Thao tác
@@ -610,7 +614,7 @@ export default function AdminRestaurants() {
                     </td>
 
                     <td className="px-5 py-4">
-                      <StatusBadge isActive={restaurant.isActive} />
+                      <AccountStatusBadge isActive={restaurant.isActive} />
                     </td>
 
                     <td className="px-5 py-4">
@@ -628,8 +632,8 @@ export default function AdminRestaurants() {
                           disabled={updatingId === restaurant._id}
                           title={
                             restaurant.isActive
-                              ? "Tạm ngừng nhà hàng"
-                              : "Mở hoạt động nhà hàng"
+                              ? "Khóa tài khoản nhà hàng"
+                              : "Mở khóa tài khoản nhà hàng"
                           }
                           className={`rounded-lg border p-2 transition disabled:cursor-not-allowed disabled:opacity-50 ${
                             restaurant.isActive

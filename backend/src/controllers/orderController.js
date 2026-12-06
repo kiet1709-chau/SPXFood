@@ -3,7 +3,7 @@ import DeliveryAssignment from "../models/DeliveryAssignment.js";
 import Food from "../models/Food.js";
 import Order from "../models/Order.js";
 import Restaurant from "../models/Restaurant.js";
-import { autoAssignDriver } from "../services/deliveryService.js";
+import { autoAssignDriver, syncDriverAssignmentState } from "../services/deliveryService.js";
 
 export const createOrder = async (req, res) => {
   try {
@@ -62,6 +62,22 @@ export const createOrder = async (req, res) => {
           success: false,
           message: "Không xác định được nhà hàng của món ăn",
         });
+    }
+
+    const restaurant = await Restaurant.findById(firstFood.restaurantId).select(
+      "isOpen",
+    );
+    if (!restaurant) {
+      return res.status(404).json({
+        success: false,
+        message: "Không tìm thấy nhà hàng của món ăn.",
+      });
+    }
+    if (restaurant.isOpen === false) {
+      return res.status(409).json({
+        success: false,
+        message: "Nhà hàng hiện đã đóng cửa, bạn chưa thể đặt món.",
+      });
     }
 
     // Đảm bảo userId đúng chuẩn ObjectId (ưu tiên user đang đăng nhập nếu có)
@@ -291,6 +307,7 @@ export const updateRestaurantOrderStatus = async (req, res) => {
         });
         assignment.completedAt = now;
         await assignment.save();
+        await syncDriverAssignmentState(assignment.driverId);
       }
     }
 
@@ -363,7 +380,7 @@ export const cancelOrder = async (req, res) => {
       });
     }
 
-    await DeliveryAssignment.updateOne(
+    const cancelledAssignment = await DeliveryAssignment.findOneAndUpdate(
       { orderId: cancelled._id, status: { $ne: "CANCELLED" } },
       {
         $set: {
@@ -378,7 +395,11 @@ export const cancelOrder = async (req, res) => {
           },
         },
       },
+      { new: true },
     );
+    if (cancelledAssignment) {
+      await syncDriverAssignmentState(cancelledAssignment.driverId);
+    }
 
     return res.json({ success: true, data: cancelled });
   } catch (err) {

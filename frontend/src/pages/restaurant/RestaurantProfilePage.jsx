@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Store, CheckCircle2, Clock, XCircle, Power } from "lucide-react";
+import { Store, Power } from "lucide-react";
 import api from "@/lib/axios";
 
 const initialForm = {
@@ -15,7 +15,6 @@ const initialForm = {
   description: "",
   logo: "",
   coverImage: "",
-  isActive: true,
 };
 
 const RestaurantProfilePage = () => {
@@ -42,7 +41,6 @@ const RestaurantProfilePage = () => {
         description: data.description || "",
         logo: data.logo || "",
         coverImage: data.coverImage || "",
-        isActive: data.isActive ?? true,
       });
     } catch (err) {
       if (err.response?.status === 404) {
@@ -101,7 +99,7 @@ const RestaurantProfilePage = () => {
       } else {
         const res = await api.post("/restaurants", payload);
         setRestaurant(res.data.data);
-        toast.success("Đã đăng ký hồ sơ nhà hàng! Vui lòng chờ Admin phê duyệt.");
+        toast.success("Đã tạo hồ sơ nhà hàng.");
       }
     } catch (err) {
       toast.error(err.response?.data?.message || "Lưu thông tin thất bại.");
@@ -110,14 +108,15 @@ const RestaurantProfilePage = () => {
     }
   };
 
-  const handleToggleActive = async () => {
+  const handleToggleOpen = async () => {
     if (!restaurant) return;
     try {
-      const nextStatus = !restaurant.isActive;
-      const res = await api.put("/restaurants/my-restaurant", { isActive: nextStatus });
+      const nextStatus = restaurant.isOpen === false;
+      const res = await api.put("/restaurants/my-restaurant", {
+        isOpen: nextStatus,
+      });
       setRestaurant(res.data.data);
-      setForm((prev) => ({ ...prev, isActive: nextStatus }));
-      toast.success(nextStatus ? "Quán đã MỞ CỬA nhận đơn!" : "Quán đã TẠM ĐÓNG CỬA.");
+      toast.success(nextStatus ? "Quán đã mở cửa nhận đơn!" : "Quán đã đóng cửa.");
     } catch (err) {
       toast.error(err.response?.data?.message || "Không thể đổi trạng thái hoạt động.");
     }
@@ -133,46 +132,22 @@ const RestaurantProfilePage = () => {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      {/* Banner trạng thái duyệt & Mở/Đóng cửa */}
+      {/* Trạng thái Mở/Đóng cửa */}
       {restaurant ? (
-        <div className="flex flex-col justify-between gap-4 rounded-2xl border bg-white p-5 shadow-sm sm:flex-row sm:items-center">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-medium text-gray-500">Trạng thái duyệt:</span>
-              {restaurant.approvalStatus === "APPROVED" && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700">
-                  <CheckCircle2 size={14} /> Đã duyệt hoạt động
-                </span>
-              )}
-              {restaurant.approvalStatus === "PENDING" && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
-                  <Clock size={14} /> Chờ Admin phê duyệt
-                </span>
-              )}
-              {restaurant.approvalStatus === "REJECTED" && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-700">
-                  <XCircle size={14} /> Bị từ chối
-                </span>
-              )}
-            </div>
-            {restaurant.approvalStatus === "REJECTED" && restaurant.rejectionReason && (
-              <p className="text-xs text-red-600">
-                Lý do từ chối: {restaurant.rejectionReason} (Hãy cập nhật lại hồ sơ bên dưới để gửi duyệt lại).
-              </p>
-            )}
-          </div>
-
+        <div className="flex justify-end rounded-2xl border bg-white p-5 shadow-sm">
           <button
             type="button"
-            onClick={handleToggleActive}
+            onClick={handleToggleOpen}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition ${
-              restaurant.isActive
+              restaurant.isOpen !== false
                 ? "bg-green-600 hover:bg-green-700"
                 : "bg-gray-500 hover:bg-gray-600"
             }`}
           >
             <Power size={16} />
-            {restaurant.isActive ? "Đang Mở Cửa (Bấm để Đóng)" : "Đang Đóng Cửa (Bấm để Mở)"}
+            {restaurant.isOpen !== false
+              ? "Đang mở cửa (Bấm để đóng)"
+              : "Đã đóng cửa (Bấm để mở)"}
           </button>
         </div>
       ) : (

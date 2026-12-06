@@ -69,6 +69,28 @@ const userSchema = new mongoose.Schema(
       default: true,
     },
 
+    driverStatus: {
+      type: String,
+      enum: ["OFFLINE", "ONLINE", "BUSY"],
+      default: "OFFLINE",
+    },
+
+    autoAcceptOrders: {
+      type: Boolean,
+      default: false,
+    },
+
+    activeAssignmentCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
+    lastAssignedAt: {
+      type: Date,
+      default: null,
+    },
+
     resetPasswordToken: {
       type: String,
       default: null,

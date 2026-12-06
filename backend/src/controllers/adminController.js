@@ -166,6 +166,10 @@ export const updateUserStatus = async (req, res) => {
     }
 
     user.isActive = isActive;
+    if (String(user.role || "").trim().toUpperCase() === "DRIVER" && !isActive) {
+      user.driverStatus = "OFFLINE";
+      user.autoAcceptOrders = false;
+    }
     await user.save();
 
     return res.status(200).json({
@@ -178,6 +182,9 @@ export const updateUserStatus = async (req, res) => {
         email: user.email,
         role: user.role,
         isActive: user.isActive,
+        ...(String(user.role || "").trim().toUpperCase() === "DRIVER"
+          ? { driverStatus: user.driverStatus }
+          : {}),
       },
     });
   } catch (error) {
@@ -228,10 +235,14 @@ export const getAllRestaurants = async (req, res) => {
 
       Restaurant.countDocuments(filter),
     ]);
+    const restaurantData = restaurants.map((restaurant) => ({
+      ...restaurant,
+      isOpen: restaurant.isOpen ?? true,
+    }));
 
     return res.status(200).json({
       message: "Lấy danh sách nhà hàng thành công.",
-      restaurants,
+      restaurants: restaurantData,
       pagination: {
         currentPage: page,
         pageLimit: limit,
@@ -271,7 +282,7 @@ export const getRestaurantById = async (req, res) => {
 
     return res.status(200).json({
       message: "Lấy thông tin nhà hàng thành công.",
-      restaurant,
+      restaurant: { ...restaurant, isOpen: restaurant.isOpen ?? true },
     });
   } catch (error) {
     console.error("Lỗi getRestaurantById:", error);
@@ -332,11 +343,37 @@ export const updateRestaurantStatus = async (req, res) => {
 // 3. QUẢN LÝ TÀI XẾ
 // ==============================
 
+// GET /api/admin/drivers/statistics
+export const getDriverStatistics = async (req, res) => {
+  try {
+    const driverFilter = { role: { $regex: /^DRIVER$/i } };
+    const [total, active, inactive] = await Promise.all([
+      User.countDocuments(driverFilter),
+      User.countDocuments({
+        ...driverFilter,
+        driverStatus: "ONLINE",
+        isActive: true,
+      }),
+      User.countDocuments({ ...driverFilter, isActive: false }),
+    ]);
+
+    return res.status(200).json({
+      message: "Lấy thống kê tài xế thành công.",
+      statistics: { total, active, inactive },
+    });
+  } catch (error) {
+    console.error("Lỗi getDriverStatistics:", error);
+    return res.status(500).json({
+      message: "Không thể lấy thống kê tài xế.",
+    });
+  }
+};
+
 // GET /api/admin/drivers
 export const getAllDrivers = async (req, res) => {
   try {
     const { page, limit, skip } = getPagination(req.query);
-    const { search = "", isActive = "" } = req.query;
+    const { search = "", isActive = "", driverStatus = "" } = req.query;
 
     const filter = { role: { $regex: /^DRIVER$/i } };
 
@@ -352,6 +389,13 @@ export const getAllDrivers = async (req, res) => {
 
     if (isActive === "true") filter.isActive = true;
     if (isActive === "false") filter.isActive = false;
+    if (driverStatus) {
+      const normalizedStatus = String(driverStatus).toUpperCase();
+      if (!["ONLINE", "OFFLINE", "BUSY"].includes(normalizedStatus)) {
+        return res.status(400).json({ message: "Trạng thái tài xế không hợp lệ." });
+      }
+      filter.driverStatus = normalizedStatus;
+    }
 
     const [drivers, totalDrivers] = await Promise.all([
       User.find(filter)
@@ -364,9 +408,58 @@ export const getAllDrivers = async (req, res) => {
       User.countDocuments(filter),
     ]);
 
+    const activeCounts = await DeliveryAssignment.aggregate([
+      {
+        $match: {
+          status: { $in: ["ASSIGNED", "PICKED_UP", "DELIVERING", "FAILED", "RETURNING"] },
+        },
+      },
+      { $group: { _id: "$driverId", activeCount: { $sum: 1 } } },
+    ]);
+    const countByDriver = new Map(
+      activeCounts.map((item) => [String(item._id), item.activeCount]),
+    );
+    const queueCounts = await DeliveryAssignment.aggregate([
+      {
+        $match: {
+          status: { $in: ["ASSIGNED", "PICKED_UP", "DELIVERING"] },
+        },
+      },
+      {
+        $group: {
+          _id: "$driverId",
+          waitingCount: {
+            $sum: { $cond: [{ $eq: ["$status", "ASSIGNED"] }, 1, 0] },
+          },
+          deliveringCount: {
+            $sum: { $cond: [{ $in: ["$status", ["PICKED_UP", "DELIVERING"]] }, 1, 0] },
+          },
+        },
+      },
+    ]);
+    const queueCountByDriver = new Map(
+      queueCounts.map((item) => [
+        String(item._id),
+        {
+          waitingCount: item.waitingCount || 0,
+          deliveringCount: item.deliveringCount || 0,
+        },
+      ]),
+    );
+    const enrichedDrivers = drivers.map((driver) => {
+      const queueCount = queueCountByDriver.get(String(driver._id)) || {};
+      return {
+        ...driver,
+        driverStatus: driver.driverStatus || "OFFLINE",
+        activeAssignmentCount: countByDriver.get(String(driver._id)) || 0,
+        waitingAssignmentCount: queueCount.waitingCount || 0,
+        deliveringAssignmentCount: queueCount.deliveringCount || 0,
+      };
+    });
+
     return res.status(200).json({
       message: "Lấy danh sách tài xế thành công.",
-      drivers,
+      drivers: enrichedDrivers,
       pagination: {
         currentPage: page,
         pageLimit: limit,
@@ -412,11 +505,28 @@ export const getDriverById = async (req, res) => {
       driverId: driver._id,
       status: "DELIVERED",
     });
+    const [activeCount, waitingCount, deliveringCount] = await Promise.all([
+      DeliveryAssignment.countDocuments({
+        driverId: driver._id,
+        status: { $in: ["ASSIGNED", "PICKED_UP", "DELIVERING", "FAILED", "RETURNING"] },
+      }),
+      DeliveryAssignment.countDocuments({
+        driverId: driver._id,
+        status: "ASSIGNED",
+      }),
+      DeliveryAssignment.countDocuments({
+        driverId: driver._id,
+        status: { $in: ["PICKED_UP", "DELIVERING"] },
+      }),
+    ]);
 
     return res.status(200).json({
       message: "Lấy thông tin tài xế thành công.",
-      driver,
+      driver: { ...driver, driverStatus: driver.driverStatus || "OFFLINE" },
       deliveredOrders,
+      activeAssignmentCount: activeCount,
+      waitingAssignmentCount: waitingCount,
+      deliveringAssignmentCount: deliveringCount,
     });
   } catch (error) {
     console.error("Lỗi getDriverById:", error);

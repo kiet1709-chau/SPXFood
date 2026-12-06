@@ -13,6 +13,7 @@ import {
   getRestaurantById,
   updateRestaurantStatus,
   // Tài xế
+  getDriverStatistics,
   getAllDrivers,
   getDriverById,
 
@@ -51,6 +52,7 @@ router.patch("/restaurants/:restaurantId/status", updateRestaurantStatus);
 // ==============================
 // TÀI XẾ
 // ==============================
+router.get("/drivers/statistics", getDriverStatistics);
 router.get("/drivers", getAllDrivers);
 router.get("/drivers/:driverId", getDriverById);
 
