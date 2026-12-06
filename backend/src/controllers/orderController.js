@@ -29,7 +29,10 @@ export const createOrder = async (req, res) => {
     if (!customerName || !phone || !address) {
       return res
         .status(400)
-        .json({ success: false, message: "Vui lòng nhập đầy đủ thông tin nhận hàng" });
+        .json({
+          success: false,
+          message: "Vui lòng nhập đầy đủ thông tin nhận hàng",
+        });
     }
     if (
       dropoffCoords &&
@@ -46,19 +49,31 @@ export const createOrder = async (req, res) => {
       });
     }
     if (!items || items.length === 0) {
-      return res.status(400).json({ success: false, message: "Giỏ hàng đang trống" });
+      return res
+        .status(400)
+        .json({ success: false, message: "Giỏ hàng đang trống" });
     }
 
     const firstFood = await Food.findById(items[0].foodId);
     if (!firstFood || !firstFood.restaurantId) {
       return res
         .status(400)
-        .json({ success: false, message: "Không xác định được nhà hàng của món ăn" });
+        .json({
+          success: false,
+          message: "Không xác định được nhà hàng của món ăn",
+        });
     }
 
     // Đảm bảo userId đúng chuẩn ObjectId (ưu tiên user đang đăng nhập nếu có)
-    if (!req.user || String(req.user.role || "").trim().toUpperCase() !== "CUSTOMER") {
-      return res.status(403).json({ success: false, message: "Chỉ khách hàng mới được đặt hàng." });
+    if (
+      !req.user ||
+      String(req.user.role || "")
+        .trim()
+        .toUpperCase() !== "CUSTOMER"
+    ) {
+      return res
+        .status(403)
+        .json({ success: false, message: "Chỉ khách hàng mới được đặt hàng." });
     }
     const validUserId = req.user._id;
 
@@ -90,7 +105,10 @@ export const createOrder = async (req, res) => {
       cart.items = [];
       await cart.save();
     }
-    await Cart.updateMany({ userId: { $in: [userId, "guest"] } }, { $set: { items: [] } });
+    await Cart.updateMany(
+      { userId: { $in: [userId, "guest"] } },
+      { $set: { items: [] } },
+    );
 
     res.status(201).json({
       success: true,
@@ -103,8 +121,18 @@ export const createOrder = async (req, res) => {
 
 export const getOrders = async (req, res) => {
   try {
-    if (!req.user || String(req.user.role || "").trim().toUpperCase() !== "CUSTOMER") {
-      return res.status(403).json({ success: false, message: "Chỉ khách hàng mới xem được đơn đặt của mình." });
+    if (
+      !req.user ||
+      String(req.user.role || "")
+        .trim()
+        .toUpperCase() !== "CUSTOMER"
+    ) {
+      return res
+        .status(403)
+        .json({
+          success: false,
+          message: "Chỉ khách hàng mới xem được đơn đặt của mình.",
+        });
     }
     const filter = { userId: req.user._id };
 
@@ -120,7 +148,9 @@ export const getRestaurantOrders = async (req, res) => {
   try {
     const restaurant = await Restaurant.findOne({ ownerId: req.user._id });
     if (!restaurant) {
-      return res.status(404).json({ success: false, message: "Bạn chưa đăng ký nhà hàng." });
+      return res
+        .status(404)
+        .json({ success: false, message: "Bạn chưa đăng ký nhà hàng." });
     }
 
     const { status } = req.query;
@@ -141,11 +171,18 @@ export const updateRestaurantOrderStatus = async (req, res) => {
   try {
     const restaurant = await Restaurant.findOne({ ownerId: req.user._id });
     if (!restaurant) {
-      return res.status(404).json({ success: false, message: "Bạn chưa đăng ký nhà hàng." });
+      return res
+        .status(404)
+        .json({ success: false, message: "Bạn chưa đăng ký nhà hàng." });
     }
 
     const { status } = req.body;
-    const allowedStatuses = ["CONFIRMED", "PREPARING", "READY_FOR_PICKUP", "REJECTED"];
+    const allowedStatuses = [
+      "CONFIRMED",
+      "PREPARING",
+      "READY_FOR_PICKUP",
+      "REJECTED",
+    ];
     if (!allowedStatuses.includes(status)) {
       return res.status(400).json({
         success: false,
@@ -153,53 +190,103 @@ export const updateRestaurantOrderStatus = async (req, res) => {
       });
     }
 
-    const order = await Order.findOne({ _id: req.params.id, restaurantId: restaurant._id });
+    const order = await Order.findOne({
+      _id: req.params.id,
+      restaurantId: restaurant._id,
+    });
     if (!order) {
-      return res.status(404).json({ success: false, message: "Không tìm thấy đơn hàng thuộc quán của bạn." });
+      return res
+        .status(404)
+        .json({
+          success: false,
+          message: "Không tìm thấy đơn hàng thuộc quán của bạn.",
+        });
     }
 
     const now = new Date();
     const transitions = {
-      CONFIRMED: { current: "PENDING", field: "confirmedAt" },
-      PREPARING: { current: "CONFIRMED", field: "preparingAt" },
-      READY_FOR_PICKUP: { current: "PREPARING", field: "readyForPickupAt" },
+      CONFIRMED: { allowedCurrent: ["PENDING"], field: "confirmedAt" },
+      PREPARING: {
+        allowedCurrent: ["PENDING", "CONFIRMED"],
+        field: "preparingAt",
+      },
+      READY_FOR_PICKUP: {
+        allowedCurrent: ["PREPARING"],
+        field: "readyForPickupAt",
+      },
     };
+
     if (status !== "REJECTED" && !transitions[status]) {
-      return res.status(400).json({ success: false, message: "Trạng thái cập nhật không hợp lệ." });
+      return res
+        .status(400)
+        .json({ success: false, message: "Trạng thái cập nhật không hợp lệ." });
     }
 
     let updated;
     if (status === "REJECTED") {
       if (!["PENDING", "CONFIRMED", "PREPARING"].includes(order.status)) {
-        return res.status(400).json({ success: false, message: "Đơn hàng không thể từ chối ở trạng thái hiện tại." });
+        return res
+          .status(400)
+          .json({
+            success: false,
+            message: "Đơn hàng không thể từ chối ở trạng thái hiện tại.",
+          });
       }
       updated = await Order.findOneAndUpdate(
-        { _id: order._id, restaurantId: restaurant._id, status: { $in: ["PENDING", "CONFIRMED", "PREPARING"] } },
-        { $set: { status: "REJECTED", rejectedAt: now, rejectionReason: String(req.body.reason || "").trim() } },
+        {
+          _id: order._id,
+          restaurantId: restaurant._id,
+          status: { $in: ["PENDING", "CONFIRMED", "PREPARING"] },
+        },
+        {
+          $set: {
+            status: "REJECTED",
+            rejectedAt: now,
+            rejectionReason: String(req.body.reason || "").trim(),
+          },
+        },
         { new: true, runValidators: true },
       );
     } else {
       const transition = transitions[status];
+      const updateFields = { status, [transition.field]: now };
+      if (status === "PREPARING" && !order.confirmedAt) {
+        updateFields.confirmedAt = now;
+      }
+
       updated = await Order.findOneAndUpdate(
-        { _id: order._id, restaurantId: restaurant._id, status: transition.current, [transition.field]: null },
-        { $set: { status, [transition.field]: now } },
+        {
+          _id: order._id,
+          restaurantId: restaurant._id,
+          status: { $in: transition.allowedCurrent },
+        },
+        { $set: updateFields },
         { new: true, runValidators: true },
       );
     }
     if (!updated) {
-      return res.status(409).json({ success: false, message: "Trạng thái đơn hàng đã thay đổi, vui lòng tải lại." });
+      return res
+        .status(409)
+        .json({
+          success: false,
+          message: "Trạng thái đơn hàng đã thay đổi, vui lòng tải lại.",
+        });
     }
     const updatedOrder = updated;
 
     if (status === "READY_FOR_PICKUP") {
       await autoAssignDriver(updatedOrder._id);
     } else if (status === "REJECTED") {
-      const assignment = await DeliveryAssignment.findOne({ orderId: updatedOrder._id });
+      const assignment = await DeliveryAssignment.findOne({
+        orderId: updatedOrder._id,
+      });
       if (assignment && assignment.status !== "CANCELLED") {
         assignment.status = "CANCELLED";
         assignment.statusHistory.push({
           status: "CANCELLED",
-          note: String(req.body.reason || "").trim() || "Nhà hàng đã từ chối đơn hàng.",
+          note:
+            String(req.body.reason || "").trim() ||
+            "Nhà hàng đã từ chối đơn hàng.",
           timestamp: now,
         });
         assignment.completedAt = now;
@@ -215,14 +302,27 @@ export const updateRestaurantOrderStatus = async (req, res) => {
 
 export const cancelOrder = async (req, res) => {
   try {
-    if (!req.user || String(req.user.role || "").trim().toUpperCase() !== "CUSTOMER") {
-      return res.status(403).json({ success: false, message: "Chỉ khách hàng mới được hủy đơn hàng." });
+    if (
+      !req.user ||
+      String(req.user.role || "")
+        .trim()
+        .toUpperCase() !== "CUSTOMER"
+    ) {
+      return res
+        .status(403)
+        .json({
+          success: false,
+          message: "Chỉ khách hàng mới được hủy đơn hàng.",
+        });
     }
     if (!req.params.orderId) {
-      return res.status(400).json({ success: false, message: "Thiếu mã đơn hàng." });
+      return res
+        .status(400)
+        .json({ success: false, message: "Thiếu mã đơn hàng." });
     }
 
-    const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+    const reason =
+      typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
     const now = new Date();
     const cancelled = await Order.findOneAndUpdate(
       {
@@ -243,10 +343,17 @@ export const cancelOrder = async (req, res) => {
     if (!cancelled) {
       const existing = await Order.findOne({ _id: req.params.orderId });
       if (!existing) {
-        return res.status(404).json({ success: false, message: "Không tìm thấy đơn hàng." });
+        return res
+          .status(404)
+          .json({ success: false, message: "Không tìm thấy đơn hàng." });
       }
       if (String(existing.userId) !== String(req.user._id)) {
-        return res.status(403).json({ success: false, message: "Bạn không thể hủy đơn hàng của người khác." });
+        return res
+          .status(403)
+          .json({
+            success: false,
+            message: "Bạn không thể hủy đơn hàng của người khác.",
+          });
       }
       return res.status(409).json({
         success: false,
@@ -276,7 +383,9 @@ export const cancelOrder = async (req, res) => {
     return res.json({ success: true, data: cancelled });
   } catch (err) {
     if (err?.name === "CastError") {
-      return res.status(400).json({ success: false, message: "Mã đơn hàng không hợp lệ." });
+      return res
+        .status(400)
+        .json({ success: false, message: "Mã đơn hàng không hợp lệ." });
     }
     return res.status(500).json({ success: false, message: err.message });
   }
