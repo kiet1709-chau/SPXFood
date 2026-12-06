@@ -124,7 +124,17 @@ export default function CartPage() {
         return;
       }
 
-      setCreatedOrder(res.data || res.order || res);
+      const rawData = res.data || res.order || res;
+      const orderList = Array.isArray(rawData) ? rawData : [rawData];
+
+      setCreatedOrder({
+        ...orderList[0],
+        id: orderList.map((o) => o.id || o.orderCode || o._id).join(', '),
+        total: orderList.reduce((sum, o) => sum + Number(o.total || o.totalAmount || 0), 0),
+        orderCount: orderList.length,
+        splitOrders: orderList,
+      });
+
       await refreshCart();
     } catch (error) {
       setErrorMsg(
@@ -149,16 +159,34 @@ export default function CartPage() {
               Đặt hàng thành công!
             </h1>
             <p className="mt-1 text-sm text-gray-600">
-              Cảm ơn <span className="font-bold text-gray-900">{createdOrder.customerName || customerName}</span>, đơn hàng của bạn đang được nhà hàng chuẩn bị.
+              Cảm ơn <span className="font-bold text-gray-900">{createdOrder.customerName || customerName}</span>,
+              {createdOrder.orderCount > 1
+                ? ` đơn hàng đã được tách thành ${createdOrder.orderCount} đơn và gửi đúng tới từng nhà hàng có món.`
+                : ' đơn hàng của bạn đang được nhà hàng chuẩn bị.'}
             </p>
 
             <div className="mt-6 space-y-3 rounded-2xl bg-white p-5 text-left text-sm shadow-sm">
-              <div className="flex justify-between border-b border-gray-100 pb-2">
-                <span className="text-gray-500">Mã đơn hàng</span>
-                <span className="font-extrabold text-[#246B4B]">
+              <div className="flex justify-between gap-4 border-b border-gray-100 pb-2">
+                <span className="shrink-0 text-gray-500">Mã đơn hàng</span>
+                <span className="text-right font-extrabold text-[#246B4B]">
                   {createdOrder.id || createdOrder._id || 'SPX-ORDER'}
                 </span>
               </div>
+
+              {createdOrder.orderCount > 1 && createdOrder.splitOrders && (
+                <div className="space-y-1.5 rounded-xl bg-emerald-50/70 p-3 text-xs">
+                  <p className="font-bold text-[#246B4B]">Chi tiết phân bổ về từng nhà hàng:</p>
+                  {createdOrder.splitOrders.map((sub) => (
+                    <div key={sub.id || sub._id} className="flex justify-between text-gray-700">
+                      <span>
+                        • <strong>{sub.restaurantName || 'Nhà hàng'}</strong> ({sub.items?.length || 0} món)
+                      </span>
+                      <span className="font-semibold text-[#246B4B]">{sub.id}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div className="flex justify-between">
                 <span className="text-gray-500">Số điện thoại</span>
                 <span className="font-semibold">{createdOrder.phone || phone}</span>
@@ -217,7 +245,7 @@ export default function CartPage() {
             </div>
           </section>
         ) : (
-          /* Giao diện gộp: Cột trái (Món ăn + Thông tin giao hàng + Thanh toán) | Cột phải (Tóm tắt & Chốt đơn) */
+          /* Giao diện giỏ hàng chung & thanh toán chung */
           <>
             <section className="rounded-3xl bg-[#F2F8F5] p-6 md:p-8">
               <span className="inline-block rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-[#246B4B]">
@@ -234,7 +262,7 @@ export default function CartPage() {
             <form onSubmit={handleCheckoutSubmit} className="grid grid-cols-1 gap-8 lg:grid-cols-3">
               {/* CỘT TRÁI (2/3): 1. Món đã chọn -> 2. Thông tin người nhận -> 3. Phương thức thanh toán */}
               <div className="space-y-6 lg:col-span-2">
-                {/* Mục 1: Danh sách món trong giỏ */}
+                {/* Mục 1: Danh sách món trong giỏ chung */}
                 <section className="space-y-4 rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
                   <div className="flex items-center justify-between">
                     <h2 className="border-l-4 border-[#246B4B] pl-3 text-lg font-bold">
@@ -438,7 +466,7 @@ export default function CartPage() {
                 </section>
               </div>
 
-              {/* CỘT PHẢI (1/3): Tóm tắt hóa đơn & Nút đặt hàng */}
+              {/* CỘT PHẢI (1/3): Tóm tắt hóa đơn chung */}
               <aside className="sticky top-24 h-fit space-y-5 rounded-3xl border border-emerald-100 bg-[#F2F8F5] p-6">
                 <h2 className="text-lg font-bold text-gray-900">Tóm tắt đơn hàng</h2>
 

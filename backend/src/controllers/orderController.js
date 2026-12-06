@@ -14,7 +14,6 @@ export const createOrder = async (req, res) => {
       address,
       dropoffCoords = null,
       note = "",
-      paymentMethod = "COD",
       items: bodyItems = [],
     } = req.body;
 
@@ -49,52 +48,104 @@ export const createOrder = async (req, res) => {
       return res.status(400).json({ success: false, message: "Giỏ hàng đang trống" });
     }
 
-    const firstFood = await Food.findById(items[0].foodId);
-    if (!firstFood || !firstFood.restaurantId) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Không xác định được nhà hàng của món ăn" });
-    }
-
-    // Đảm bảo userId đúng chuẩn ObjectId (ưu tiên user đang đăng nhập nếu có)
+    // Đảm bảo chỉ tài khoản CUSTOMER mới được đặt hàng
     if (!req.user || String(req.user.role || "").trim().toUpperCase() !== "CUSTOMER") {
       return res.status(403).json({ success: false, message: "Chỉ khách hàng mới được đặt hàng." });
     }
     const validUserId = req.user._id;
 
+    // 1. Lấy thông tin gốc của tất cả món trong giỏ từ DB để xác định đúng nhà hàng của từng món
+    const foodIds = items.map((i) => i.foodId);
+    const dbFoods = await Food.find({ _id: { $in: foodIds } }).populate("restaurantId", "name");
+    const foodMap = new Map(dbFoods.map((f) => [String(f._id), f]));
+
+    // 2. Gom nhóm các món theo từng nhà hàng (restaurantId)
+    const groupsByRestaurant = new Map();
+
+    for (const item of items) {
+      const foodDoc = foodMap.get(String(item.foodId));
+      if (!foodDoc || !foodDoc.restaurantId) {
+        return res.status(400).json({
+          success: false,
+          message: `Không xác định được nhà hàng của món "${item.name || item.foodId}"`,
+        });
+      }
+
+      const restObj = foodDoc.restaurantId;
+      const restId = String(restObj._id || restObj);
+      const restName = restObj.name || "Nhà hàng SPXFood";
+
+      if (!groupsByRestaurant.has(restId)) {
+        groupsByRestaurant.set(restId, {
+          restaurantId: restObj._id || restObj,
+          restaurantName: restName,
+          items: [],
+          subtotal: 0,
+        });
+      }
+
+      const group = groupsByRestaurant.get(restId);
+      group.items.push(item);
+      group.subtotal += Number(item.price) * Number(item.quantity);
+    }
+
+    // 3. Tạo đơn hàng riêng cho từng nhà hàng (khớp tổng tiền thanh toán chung của khách)
     const normalizedPayment = "COD";
-    const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
-    const shippingFee = subtotal >= 100000 ? 0 : 15000;
-    const orderCode = `SPX-${Date.now().toString().slice(-6)}`;
+    const overallSubtotal = items.reduce(
+      (sum, i) => sum + Number(i.price) * Number(i.quantity),
+      0
+    );
+    const overallShippingFee = overallSubtotal >= 100000 ? 0 : 15000;
+    const baseCode = Date.now().toString().slice(-6);
+    const normalizedCoords = dropoffCoords
+      ? { lat: Number(dropoffCoords.lat), lng: Number(dropoffCoords.lng) }
+      : null;
 
-    const created = await Order.create({
-      orderCode,
-      userId: validUserId,
-      restaurantId: firstFood.restaurantId,
-      customerName,
-      phone,
-      address,
-      dropoffCoords: dropoffCoords
-        ? { lat: Number(dropoffCoords.lat), lng: Number(dropoffCoords.lng) }
-        : null,
-      note,
-      paymentMethod: normalizedPayment,
-      items,
-      subtotal,
-      shippingFee,
-      total: subtotal + shippingFee,
-    });
+    const restaurantGroups = Array.from(groupsByRestaurant.values());
+    const createdOrders = [];
 
-    // Làm trống giỏ hàng sau khi đặt thành công
+    for (let idx = 0; idx < restaurantGroups.length; idx++) {
+      const group = restaurantGroups[idx];
+      const orderCode =
+        restaurantGroups.length > 1 ? `SPX-${baseCode}-${idx + 1}` : `SPX-${baseCode}`;
+      const shippingFee = idx === 0 ? overallShippingFee : 0;
+
+      const created = await Order.create({
+        orderCode,
+        userId: validUserId,
+        restaurantId: group.restaurantId,
+        customerName,
+        phone,
+        address,
+        dropoffCoords: normalizedCoords,
+        note,
+        paymentMethod: normalizedPayment,
+        items: group.items,
+        subtotal: group.subtotal,
+        shippingFee,
+        total: group.subtotal + shippingFee,
+      });
+
+      createdOrders.push({
+        ...created.toObject(),
+        id: created.orderCode,
+        restaurantName: group.restaurantName,
+      });
+    }
+
+    // 4. Làm trống giỏ hàng chung sau khi đặt thành công
     if (cart) {
       cart.items = [];
       await cart.save();
     }
-    await Cart.updateMany({ userId: { $in: [userId, "guest"] } }, { $set: { items: [] } });
+    await Cart.updateMany(
+      { userId: { $in: [userId, String(validUserId), "guest"] } },
+      { $set: { items: [] } }
+    );
 
     res.status(201).json({
       success: true,
-      data: { ...created.toObject(), id: created.orderCode },
+      data: createdOrders,
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -104,7 +155,9 @@ export const createOrder = async (req, res) => {
 export const getOrders = async (req, res) => {
   try {
     if (!req.user || String(req.user.role || "").trim().toUpperCase() !== "CUSTOMER") {
-      return res.status(403).json({ success: false, message: "Chỉ khách hàng mới xem được đơn đặt của mình." });
+      return res
+        .status(403)
+        .json({ success: false, message: "Chỉ khách hàng mới xem được đơn đặt của mình." });
     }
     const filter = { userId: req.user._id };
 
@@ -155,7 +208,9 @@ export const updateRestaurantOrderStatus = async (req, res) => {
 
     const order = await Order.findOne({ _id: req.params.id, restaurantId: restaurant._id });
     if (!order) {
-      return res.status(404).json({ success: false, message: "Không tìm thấy đơn hàng thuộc quán của bạn." });
+      return res
+        .status(404)
+        .json({ success: false, message: "Không tìm thấy đơn hàng thuộc quán của bạn." });
     }
 
     order.status = status;
