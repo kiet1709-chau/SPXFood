@@ -3,7 +3,7 @@ import DeliveryAssignment from "../models/DeliveryAssignment.js";
 import Food from "../models/Food.js";
 import Order from "../models/Order.js";
 import Restaurant from "../models/Restaurant.js";
-import { autoAssignDriver } from "../services/deliveryService.js";
+import { autoAssignDriver, syncDriverAssignmentState } from "../services/deliveryService.js";
 
 export const createOrder = async (req, res) => {
   try {
@@ -26,9 +26,10 @@ export const createOrder = async (req, res) => {
     const items = cart && cart.items.length > 0 ? cart.items : bodyItems;
 
     if (!customerName || !phone || !address) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Vui lòng nhập đầy đủ thông tin nhận hàng" });
+      return res.status(400).json({
+        success: false,
+        message: "Vui lòng nhập đầy đủ thông tin nhận hàng",
+      });
     }
     if (
       dropoffCoords &&
@@ -45,21 +46,44 @@ export const createOrder = async (req, res) => {
       });
     }
     if (!items || items.length === 0) {
-      return res.status(400).json({ success: false, message: "Giỏ hàng đang trống" });
+      return res
+        .status(400)
+        .json({ success: false, message: "Giỏ hàng đang trống" });
     }
 
     // Đảm bảo chỉ tài khoản CUSTOMER mới được đặt hàng
-    if (!req.user || String(req.user.role || "").trim().toUpperCase() !== "CUSTOMER") {
-      return res.status(403).json({ success: false, message: "Chỉ khách hàng mới được đặt hàng." });
+    if (
+      !req.user ||
+      String(req.user.role || "")
+        .trim()
+        .toUpperCase() !== "CUSTOMER"
+    ) {
+      return res
+        .status(403)
+        .json({ success: false, message: "Chỉ khách hàng mới được đặt hàng." });
     }
     const validUserId = req.user._id;
 
-    // 1. Lấy thông tin gốc của tất cả món trong giỏ từ DB để xác định đúng nhà hàng của từng món
+    // 1. Lấy thông tin gốc của tất cả món trong giỏ và danh sách nhà hàng tương ứng
     const foodIds = items.map((i) => i.foodId);
-    const dbFoods = await Food.find({ _id: { $in: foodIds } }).populate("restaurantId", "name");
+    const dbFoods = await Food.find({ _id: { $in: foodIds } });
     const foodMap = new Map(dbFoods.map((f) => [String(f._id), f]));
 
-    // 2. Gom nhóm các món theo từng nhà hàng (restaurantId)
+    const restaurantIds = [
+      ...new Set(
+        dbFoods
+          .map((f) => (f.restaurantId ? String(f.restaurantId) : null))
+          .filter(Boolean)
+      ),
+    ];
+    const dbRestaurants = await Restaurant.find({
+      _id: { $in: restaurantIds },
+    }).select("name isOpen");
+    const restaurantMap = new Map(
+      dbRestaurants.map((r) => [String(r._id), r])
+    );
+
+    // 2. Kiểm tra trạng thái từng nhà hàng và gom nhóm món theo restaurantId
     const groupsByRestaurant = new Map();
 
     for (const item of items) {
@@ -71,14 +95,25 @@ export const createOrder = async (req, res) => {
         });
       }
 
-      const restObj = foodDoc.restaurantId;
-      const restId = String(restObj._id || restObj);
-      const restName = restObj.name || "Nhà hàng SPXFood";
+      const restId = String(foodDoc.restaurantId);
+      const restaurantDoc = restaurantMap.get(restId);
+      if (!restaurantDoc) {
+        return res.status(404).json({
+          success: false,
+          message: "Không tìm thấy nhà hàng của món ăn.",
+        });
+      }
+      if (restaurantDoc.isOpen === false) {
+        return res.status(409).json({
+          success: false,
+          message: `Nhà hàng "${restaurantDoc.name}" hiện đã đóng cửa, bạn chưa thể đặt món.`,
+        });
+      }
 
       if (!groupsByRestaurant.has(restId)) {
         groupsByRestaurant.set(restId, {
-          restaurantId: restObj._id || restObj,
-          restaurantName: restName,
+          restaurantId: restaurantDoc._id,
+          restaurantName: restaurantDoc.name || "Nhà hàng SPXFood",
           items: [],
           subtotal: 0,
         });
@@ -107,7 +142,9 @@ export const createOrder = async (req, res) => {
     for (let idx = 0; idx < restaurantGroups.length; idx++) {
       const group = restaurantGroups[idx];
       const orderCode =
-        restaurantGroups.length > 1 ? `SPX-${baseCode}-${idx + 1}` : `SPX-${baseCode}`;
+        restaurantGroups.length > 1
+          ? `SPX-${baseCode}-${idx + 1}`
+          : `SPX-${baseCode}`;
       const shippingFee = idx === 0 ? overallShippingFee : 0;
 
       const created = await Order.create({
@@ -154,10 +191,16 @@ export const createOrder = async (req, res) => {
 
 export const getOrders = async (req, res) => {
   try {
-    if (!req.user || String(req.user.role || "").trim().toUpperCase() !== "CUSTOMER") {
-      return res
-        .status(403)
-        .json({ success: false, message: "Chỉ khách hàng mới xem được đơn đặt của mình." });
+    if (
+      !req.user ||
+      String(req.user.role || "")
+        .trim()
+        .toUpperCase() !== "CUSTOMER"
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "Chỉ khách hàng mới xem được đơn đặt của mình.",
+      });
     }
     const filter = { userId: req.user._id };
 
@@ -173,7 +216,9 @@ export const getRestaurantOrders = async (req, res) => {
   try {
     const restaurant = await Restaurant.findOne({ ownerId: req.user._id });
     if (!restaurant) {
-      return res.status(404).json({ success: false, message: "Bạn chưa đăng ký nhà hàng." });
+      return res
+        .status(404)
+        .json({ success: false, message: "Bạn chưa đăng ký nhà hàng." });
     }
 
     const { status } = req.query;
@@ -194,11 +239,18 @@ export const updateRestaurantOrderStatus = async (req, res) => {
   try {
     const restaurant = await Restaurant.findOne({ ownerId: req.user._id });
     if (!restaurant) {
-      return res.status(404).json({ success: false, message: "Bạn chưa đăng ký nhà hàng." });
+      return res
+        .status(404)
+        .json({ success: false, message: "Bạn chưa đăng ký nhà hàng." });
     }
 
     const { status } = req.body;
-    const allowedStatuses = ["CONFIRMED", "PREPARING", "READY_FOR_PICKUP", "REJECTED"];
+    const allowedStatuses = [
+      "CONFIRMED",
+      "PREPARING",
+      "READY_FOR_PICKUP",
+      "REJECTED",
+    ];
     if (!allowedStatuses.includes(status)) {
       return res.status(400).json({
         success: false,
@@ -206,33 +258,198 @@ export const updateRestaurantOrderStatus = async (req, res) => {
       });
     }
 
-    const order = await Order.findOne({ _id: req.params.id, restaurantId: restaurant._id });
+    const order = await Order.findOne({
+      _id: req.params.id,
+      restaurantId: restaurant._id,
+    });
     if (!order) {
-      return res
-        .status(404)
-        .json({ success: false, message: "Không tìm thấy đơn hàng thuộc quán của bạn." });
+      return res.status(404).json({
+        success: false,
+        message: "Không tìm thấy đơn hàng thuộc quán của bạn.",
+      });
     }
 
-    order.status = status;
-    await order.save();
+    const now = new Date();
+    const transitions = {
+      CONFIRMED: { allowedCurrent: ["PENDING"], field: "confirmedAt" },
+      PREPARING: {
+        allowedCurrent: ["PENDING", "CONFIRMED"],
+        field: "preparingAt",
+      },
+      READY_FOR_PICKUP: {
+        allowedCurrent: ["PREPARING"],
+        field: "readyForPickupAt",
+      },
+    };
+
+    if (status !== "REJECTED" && !transitions[status]) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Trạng thái cập nhật không hợp lệ." });
+    }
+
+    let updated;
+    if (status === "REJECTED") {
+      if (!["PENDING", "CONFIRMED", "PREPARING"].includes(order.status)) {
+        return res.status(400).json({
+          success: false,
+          message: "Đơn hàng không thể từ chối ở trạng thái hiện tại.",
+        });
+      }
+      updated = await Order.findOneAndUpdate(
+        {
+          _id: order._id,
+          restaurantId: restaurant._id,
+          status: { $in: ["PENDING", "CONFIRMED", "PREPARING"] },
+        },
+        {
+          $set: {
+            status: "REJECTED",
+            rejectedAt: now,
+            rejectionReason: String(req.body.reason || "").trim(),
+          },
+        },
+        { new: true, runValidators: true }
+      );
+    } else {
+      const transition = transitions[status];
+      const updateFields = { status, [transition.field]: now };
+      if (status === "PREPARING" && !order.confirmedAt) {
+        updateFields.confirmedAt = now;
+      }
+
+      updated = await Order.findOneAndUpdate(
+        {
+          _id: order._id,
+          restaurantId: restaurant._id,
+          status: { $in: transition.allowedCurrent },
+        },
+        { $set: updateFields },
+        { new: true, runValidators: true }
+      );
+    }
+    if (!updated) {
+      return res.status(409).json({
+        success: false,
+        message: "Trạng thái đơn hàng đã thay đổi, vui lòng tải lại.",
+      });
+    }
+    const updatedOrder = updated;
 
     if (status === "READY_FOR_PICKUP") {
-      await autoAssignDriver(order._id);
+      await autoAssignDriver(updatedOrder._id);
     } else if (status === "REJECTED") {
-      const assignment = await DeliveryAssignment.findOne({ orderId: order._id });
+      const assignment = await DeliveryAssignment.findOne({
+        orderId: updatedOrder._id,
+      });
       if (assignment && assignment.status !== "CANCELLED") {
         assignment.status = "CANCELLED";
         assignment.statusHistory.push({
           status: "CANCELLED",
-          note: "Nhà hàng đã hủy đơn hàng.",
-          timestamp: new Date(),
+          note:
+            String(req.body.reason || "").trim() ||
+            "Nhà hàng đã từ chối đơn hàng.",
+          timestamp: now,
         });
+        assignment.completedAt = now;
         await assignment.save();
+        await syncDriverAssignmentState(assignment.driverId);
       }
     }
 
-    res.json({ success: true, data: order });
+    res.json({ success: true, data: updatedOrder });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+export const cancelOrder = async (req, res) => {
+  try {
+    if (
+      !req.user ||
+      String(req.user.role || "")
+        .trim()
+        .toUpperCase() !== "CUSTOMER"
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "Chỉ khách hàng mới được hủy đơn hàng.",
+      });
+    }
+    if (!req.params.orderId) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Thiếu mã đơn hàng." });
+    }
+
+    const reason =
+      typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+    const now = new Date();
+    const cancelled = await Order.findOneAndUpdate(
+      {
+        _id: req.params.orderId,
+        userId: req.user._id,
+        status: { $in: ["PENDING", "CONFIRMED"] },
+      },
+      {
+        $set: {
+          status: "CANCELLED",
+          cancelledAt: now,
+          cancellationReason: reason,
+        },
+      },
+      { new: true, runValidators: true }
+    );
+
+    if (!cancelled) {
+      const existing = await Order.findOne({ _id: req.params.orderId });
+      if (!existing) {
+        return res
+          .status(404)
+          .json({ success: false, message: "Không tìm thấy đơn hàng." });
+      }
+      if (String(existing.userId) !== String(req.user._id)) {
+        return res.status(403).json({
+          success: false,
+          message: "Bạn không thể hủy đơn hàng của người khác.",
+        });
+      }
+      return res.status(409).json({
+        success: false,
+        message: ["CANCELLED", "REJECTED"].includes(existing.status)
+          ? "Đơn hàng đã được hủy hoặc đã bị từ chối."
+          : "Đơn hàng không còn ở trạng thái cho phép hủy.",
+      });
+    }
+
+    const cancelledAssignment = await DeliveryAssignment.findOneAndUpdate(
+      { orderId: cancelled._id, status: { $ne: "CANCELLED" } },
+      {
+        $set: {
+          status: "CANCELLED",
+          completedAt: now,
+        },
+        $push: {
+          statusHistory: {
+            status: "CANCELLED",
+            note: reason || "Khách hàng đã hủy đơn hàng.",
+            timestamp: now,
+          },
+        },
+      },
+      { new: true }
+    );
+    if (cancelledAssignment) {
+      await syncDriverAssignmentState(cancelledAssignment.driverId);
+    }
+
+    return res.json({ success: true, data: cancelled });
+  } catch (err) {
+    if (err?.name === "CastError") {
+      return res
+        .status(400)
+        .json({ success: false, message: "Mã đơn hàng không hợp lệ." });
+    }
+    return res.status(500).json({ success: false, message: err.message });
   }
 };

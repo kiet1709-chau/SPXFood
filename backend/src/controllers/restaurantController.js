@@ -41,7 +41,11 @@ export const getRestaurants = async (req, res) => {
     }
 
     const docs = await Restaurant.find(filter);
-    const data = docs.map((d) => ({ ...d.toObject(), id: d._id }));
+    const data = docs.map((d) => ({
+      ...d.toObject(),
+      id: d._id,
+      isOpen: d.isOpen ?? true,
+    }));
     res.json({ success: true, data });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -118,6 +122,22 @@ export const createRestaurant = async (req, res) => {
 // [RESTAURANT - TV2] Cập nhật thông tin nhà hàng
 export const updateRestaurant = async (req, res) => {
   try {
+    if (req.userRole !== "RESTAURANT") {
+      return res.status(403).json({
+        success: false,
+        message: "Chỉ nhà hàng mới có thể cập nhật thông tin cửa hàng.",
+      });
+    }
+    if (
+      req.body.isOpen !== undefined &&
+      typeof req.body.isOpen !== "boolean"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "isOpen phải là true hoặc false.",
+      });
+    }
+
     const restaurant = await Restaurant.findOne({ ownerId: req.user._id });
     if (!restaurant) {
       return res.status(404).json({ success: false, message: "Không tìm thấy nhà hàng." });
@@ -134,7 +154,7 @@ export const updateRestaurant = async (req, res) => {
       "logo",
       "coverImage",
       "deliveryTime",
-      "isActive",
+      "isOpen",
     ];
 
     allowedFields.forEach((field) => {
@@ -145,12 +165,6 @@ export const updateRestaurant = async (req, res) => {
             : req.body[field];
       }
     });
-
-    // Nếu quán từng bị từ chối và chủ quán cập nhật lại hồ sơ -> chuyển về PENDING để Admin duyệt lại
-    if (restaurant.approvalStatus === "REJECTED") {
-      restaurant.approvalStatus = "PENDING";
-      restaurant.rejectionReason = "";
-    }
 
     await restaurant.save();
     res.json({ success: true, data: restaurant });

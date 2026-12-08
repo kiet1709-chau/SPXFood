@@ -43,7 +43,7 @@ function StatCard({ title, value, icon: Icon, color }) {
         <div>
           <p className="text-sm font-medium text-gray-500">{title}</p>
           <p className="mt-2 text-2xl font-bold text-gray-900">
-            {value.toLocaleString("vi-VN")}
+            {value == null ? "—" : value.toLocaleString("vi-VN")}
           </p>
         </div>
 
@@ -55,19 +55,16 @@ function StatCard({ title, value, icon: Icon, color }) {
   );
 }
 
-function StatusBadge({ isActive }) {
+function DriverStatusBadge({ status }) {
+  const isActive = status === "ONLINE" || status === "BUSY";
+
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${
-        isActive ? "bg-green-50 text-green-700" : "bg-red-50 text-red-600"
+        isActive ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"
       }`}
     >
-      <span
-        className={`h-1.5 w-1.5 rounded-full ${
-          isActive ? "bg-green-500" : "bg-red-500"
-        }`}
-      />
-      {isActive ? "Đang hoạt động" : "Đã khóa"}
+      {isActive ? "Đang hoạt động" : "Ngoại tuyến"}
     </span>
   );
 }
@@ -120,7 +117,7 @@ function DriverDetailModal({ driver, onClose }) {
               </h3>
               <p className="mt-1 text-sm text-gray-500">Tài xế</p>
               <div className="mt-2">
-                <StatusBadge isActive={driver.isActive} />
+                <DriverStatusBadge status={driver.driverStatus} />
               </div>
             </div>
           </div>
@@ -175,6 +172,21 @@ function DriverDetailModal({ driver, onClose }) {
                 {driver.deliveredOrders ?? 0}
               </p>
             </div>
+
+            <div className="rounded-xl border border-gray-100 p-4">
+              <p className="text-xs font-medium text-gray-400">Trạng thái tài xế</p>
+              <p className="mt-2 text-sm font-bold text-gray-800">
+                {driver.driverStatus === "ONLINE" || driver.driverStatus === "BUSY"
+                  ? "Đang hoạt động"
+                  : "Ngoại tuyến"}
+              </p>
+            </div>
+            <div className="rounded-xl border border-gray-100 p-4">
+              <p className="text-xs font-medium text-gray-400">Đơn chưa hoàn thành</p>
+              <p className="mt-2 text-xl font-bold text-blue-700">
+                {driver.activeAssignmentCount ?? 0}
+              </p>
+            </div>
           </div>
         </div>
 
@@ -207,11 +219,7 @@ export default function AdminDrivers() {
     totalDrivers: 0,
   });
 
-  const [statistics, setStatistics] = useState({
-    total: 0,
-    active: 0,
-    inactive: 0,
-  });
+  const [statistics, setStatistics] = useState(null);
 
   const [selectedDriver, setSelectedDriver] = useState(null);
 
@@ -245,27 +253,11 @@ export default function AdminDrivers() {
 
   const fetchStatistics = useCallback(async () => {
     try {
-      const [allResponse, activeResponse, inactiveResponse] = await Promise.all(
-        [
-          api.get("/admin/drivers", {
-            params: { page: 1, limit: 1 },
-          }),
-          api.get("/admin/drivers", {
-            params: { page: 1, limit: 1, isActive: true },
-          }),
-          api.get("/admin/drivers", {
-            params: { page: 1, limit: 1, isActive: false },
-          }),
-        ],
-      );
-
-      setStatistics({
-        total: allResponse.data.pagination?.totalDrivers || 0,
-        active: activeResponse.data.pagination?.totalDrivers || 0,
-        inactive: inactiveResponse.data.pagination?.totalDrivers || 0,
-      });
+      const response = await api.get("/admin/drivers/statistics");
+      setStatistics(response.data.statistics);
     } catch (error) {
-      console.error("Lỗi thống kê tài xế:", error);
+      setStatistics(null);
+      toast.error(getErrorMessage(error));
     }
   }, []);
 
@@ -296,6 +288,9 @@ export default function AdminDrivers() {
       setSelectedDriver({
         ...response.data.driver,
         deliveredOrders: response.data.deliveredOrders,
+        activeAssignmentCount: response.data.activeAssignmentCount,
+        waitingAssignmentCount: response.data.waitingAssignmentCount,
+        deliveringAssignmentCount: response.data.deliveringAssignmentCount,
       });
     } catch (error) {
       setSelectedDriver(null);
@@ -331,7 +326,13 @@ export default function AdminDrivers() {
 
       if (selectedDriver?._id === driver._id) {
         setSelectedDriver((current) =>
-          current ? { ...current, isActive: nextStatus } : current,
+          current
+            ? {
+                ...current,
+                isActive: nextStatus,
+                ...(!nextStatus ? { driverStatus: "OFFLINE" } : {}),
+              }
+            : current,
         );
       }
     } catch (error) {
@@ -370,19 +371,19 @@ export default function AdminDrivers() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard
           title="Tổng số tài xế"
-          value={statistics.total}
+          value={statistics?.total}
           icon={Bike}
           color="bg-blue-50 text-blue-600"
         />
         <StatCard
           title="Đang hoạt động"
-          value={statistics.active}
+          value={statistics?.active}
           icon={UserCheck}
           color="bg-green-50 text-green-600"
         />
         <StatCard
-          title="Đã bị khóa"
-          value={statistics.inactive}
+          title="Tài khoản đã khóa"
+          value={statistics?.inactive}
           icon={UserX}
           color="bg-red-50 text-red-600"
         />
@@ -412,9 +413,9 @@ export default function AdminDrivers() {
             onChange={(event) => handleFilterChange(event.target.value)}
             className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm text-gray-700 outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100"
           >
-            <option value="">Tất cả trạng thái</option>
-            <option value="true">Đang hoạt động</option>
-            <option value="false">Đã khóa</option>
+            <option value="">Tất cả trạng thái tài khoản</option>
+            <option value="true">Tài khoản hoạt động</option>
+            <option value="false">Tài khoản đã khóa</option>
           </select>
 
           <button
@@ -448,7 +449,7 @@ export default function AdminDrivers() {
                 <th className="px-5 py-4 font-semibold">Tài xế</th>
                 <th className="px-5 py-4 font-semibold">Số điện thoại</th>
                 <th className="px-5 py-4 font-semibold">Ngày tham gia</th>
-                <th className="px-5 py-4 font-semibold">Trạng thái</th>
+                <th className="px-5 py-4 font-semibold">Trạng thái tài xế</th>
                 <th className="px-5 py-4 text-center font-semibold">
                   Thao tác
                 </th>
@@ -515,7 +516,7 @@ export default function AdminDrivers() {
                     </td>
 
                     <td className="px-5 py-4">
-                      <StatusBadge isActive={driver.isActive} />
+                      <DriverStatusBadge status={driver.driverStatus} />
                     </td>
 
                     <td className="px-5 py-4">

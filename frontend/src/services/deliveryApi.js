@@ -10,6 +10,36 @@ export async function saveDriverProfile(profileData) {
   return res.data.data;
 }
 
+export async function fetchDriverSettings() {
+  const res = await api.get("/deliveries/driver/settings");
+  return res.data.data;
+}
+
+export async function updateDriverStatus(status) {
+  const res = await api.patch("/deliveries/driver/status", { driverStatus: status });
+  return res.data.data;
+}
+
+export async function updateAutoAccept(autoAcceptOrders) {
+  const res = await api.patch("/deliveries/driver/auto-accept", { autoAcceptOrders });
+  return res.data.data;
+}
+
+export async function fetchDriverQueue() {
+  const res = await api.get("/deliveries/driver/queue");
+  return res.data.data;
+}
+
+export async function fetchAvailableOrders() {
+  const res = await api.get("/deliveries/available-orders");
+  return res.data.data;
+}
+
+export async function acceptAvailableOrder(orderId) {
+  const res = await api.post(`/deliveries/orders/${encodeURIComponent(orderId)}/accept`);
+  return res.data.data;
+}
+
 export async function fetchDriverNotifications() {
   const res = await api.get("/deliveries/notifications");
   return res.data;

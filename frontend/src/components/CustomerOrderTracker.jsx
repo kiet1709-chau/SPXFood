@@ -9,7 +9,7 @@ import {
   ShieldCheck,
   Truck,
 } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import Brand from "./Brand";
 import { trackOrderByCode } from "../services/deliveryApi";
 import DeliveryMap from "./DeliveryMap";
@@ -26,16 +26,46 @@ const STATUS_LABELS = {
   RETURNING: "Đơn hàng đang được hoàn trả",
   RETURNED: "Đơn hàng đã được hoàn trả về quán",
   CANCELLED: "Đơn hàng đã bị hủy",
+  REJECTED: "Nhà hàng đã từ chối đơn hàng",
 };
 
 const formatMoney = (value) => `${Number(value || 0).toLocaleString("vi-VN")}đ`;
 
 export default function CustomerOrderTracker() {
+  const [searchParams] = useSearchParams();
   const [orderCode, setOrderCode] = useState("");
   const [orderInfo, setOrderInfo] = useState(null);
   const [trackedOrderCode, setTrackedOrderCode] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const code = searchParams.get("orderCode")?.trim();
+    if (!code) return;
+    setOrderCode(code);
+    let active = true;
+    setLoading(true);
+    setError("");
+    trackOrderByCode(code)
+      .then((result) => {
+        if (!active) return;
+        setOrderInfo(result);
+        const normalizedCode = result.orderCode || code.toUpperCase();
+        setOrderCode(normalizedCode);
+        setTrackedOrderCode(normalizedCode);
+      })
+      .catch((trackError) => {
+        if (!active) return;
+        setOrderInfo(null);
+        setError(trackError.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [searchParams]);
 
   async function handleTrack(event) {
     event.preventDefault();
@@ -65,7 +95,7 @@ export default function CustomerOrderTracker() {
   useEffect(() => {
     if (
       !trackedOrderCode ||
-      ["DELIVERED", "RETURNED", "CANCELLED"].includes(orderInfo?.status)
+      ["DELIVERED", "RETURNED", "CANCELLED", "REJECTED"].includes(orderInfo?.status)
     ) {
       return undefined;
     }
@@ -85,9 +115,9 @@ export default function CustomerOrderTracker() {
 
   const status = orderInfo?.status || orderInfo?.deliveryStatus || "";
   const history = orderInfo?.statusHistory || orderInfo?.history || [];
-  const isException = ["FAILED", "RETURNING", "RETURNED", "CANCELLED"].includes(status);
+  const isException = ["FAILED", "RETURNING", "RETURNED", "CANCELLED", "REJECTED"].includes(status);
   const dropoffAddress = orderInfo?.dropoffAddress || orderInfo?.deliveryAddress || "";
-  const isActive = !["DELIVERED", "RETURNED", "CANCELLED", "FAILED"].includes(status);
+  const isActive = !["DELIVERED", "RETURNED", "CANCELLED", "FAILED", "REJECTED"].includes(status);
   const summaryItems = (orderInfo?.itemsSummary || "")
     .split(",")
     .map((item) => item.trim())
@@ -180,9 +210,9 @@ export default function CustomerOrderTracker() {
                     </p>
                   </div>
                 )}
-                {isException && orderInfo.failureReason && (
+                {isException && (orderInfo.failureReason || orderInfo.rejectionReason) && (
                   <p className="w-full rounded-lg bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
-                    Lý do: {orderInfo.failureReason}
+                    Lý do: {orderInfo.failureReason || orderInfo.rejectionReason}
                   </p>
                 )}
               </div>

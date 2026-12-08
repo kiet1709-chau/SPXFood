@@ -81,17 +81,9 @@ const restaurantSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
-
-    // Trạng thái xét duyệt của Admin
-    approvalStatus: {
-      type: String,
-      enum: ["PENDING", "APPROVED", "REJECTED"],
-      default: "PENDING",
-    },
-
-    rejectionReason: {
-      type: String,
-      default: "",
+    isOpen: {
+      type: Boolean,
+      default: true,
     },
   },
   { timestamps: true }
@@ -99,7 +91,6 @@ const restaurantSchema = new mongoose.Schema(
 
 // Index hỗ trợ truy vấn
 restaurantSchema.index({ ownerId: 1 });
-restaurantSchema.index({ approvalStatus: 1, isActive: 1 });
 
 const Restaurant = mongoose.model("Restaurant", restaurantSchema);
 

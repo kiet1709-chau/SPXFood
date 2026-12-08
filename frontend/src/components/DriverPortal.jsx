@@ -20,12 +20,18 @@ import { useAuthStore } from "@/stores/useAuthStore";
 import Brand from "./Brand";
 import {
   fetchDriverAssignments,
+  fetchAvailableOrders,
+  fetchDriverQueue,
   fetchDriverNotifications,
   fetchDriverProfile,
+  fetchDriverSettings,
   markAllDriverNotificationsRead,
   markDriverNotificationRead,
   saveDriverProfile,
+  acceptAvailableOrder,
+  updateAutoAccept,
   updateAssignmentStatus,
+  updateDriverStatus,
 } from "../services/deliveryApi";
 import DeliveryMap from "./DeliveryMap";
 import DeliveryProgress from "./DeliveryProgress";
@@ -276,9 +282,13 @@ export default function DriverPortal() {
     phone: "",
     vehicleType: "",
     vehiclePlate: "",
+    driverStatus: null,
+    autoAcceptOrders: null,
   });
   const [savedProfile, setSavedProfile] = useState(null);
   const [assignments, setAssignments] = useState([]);
+  const [availableOrders, setAvailableOrders] = useState([]);
+  const [driverQueue, setDriverQueue] = useState({ current: null, waiting: [], activeCount: 0 });
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -294,19 +304,34 @@ export default function DriverPortal() {
   const [loading, setLoading] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [error, setError] = useState("");
+  const isDriverActive = ["ONLINE", "BUSY"].includes(profile.driverStatus);
+  const driverStatusLabel =
+    profile.driverStatus === "BUSY"
+      ? "Đang giao hàng"
+      : profile.driverStatus === "ONLINE"
+        ? "Đang hoạt động"
+        : profile.driverStatus === "OFFLINE"
+          ? "Đang ngoại tuyến"
+          : "Đang tải trạng thái...";
 
   async function loadAll(preferredCode = "") {
     setLoading(true);
     setError("");
     try {
-      const [nextProfile, nextAssignments] = await Promise.all([
+      const [nextProfile, nextSettings, nextAssignments, nextQueue, nextAvailable] = await Promise.all([
         fetchDriverProfile(),
+        fetchDriverSettings(),
         fetchDriverAssignments({ status: "ALL" }),
+        fetchDriverQueue(),
+        fetchAvailableOrders(),
       ]);
-      setProfile(nextProfile);
-      setSavedProfile(nextProfile);
-      setAuthUser(nextProfile);
+      const mergedProfile = { ...nextProfile, ...nextSettings };
+      setProfile(mergedProfile);
+      setSavedProfile(mergedProfile);
+      setAuthUser(mergedProfile);
       setAssignments(nextAssignments);
+      setDriverQueue(nextQueue);
+      setAvailableOrders(nextAvailable);
 
       const active = nextAssignments.filter((order) =>
         ACTIVE_STATUSES.includes(order.status),
@@ -355,6 +380,13 @@ export default function DriverPortal() {
     const timer = window.setInterval(() => loadNotifications(), 30000);
     return () => window.clearInterval(timer);
   }, [loadNotifications]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      loadAll(selectedOrderCode);
+    }, 7000);
+    return () => window.clearInterval(timer);
+  }, [selectedOrderCode]);
 
   const pendingOrders = useMemo(
     () => assignments.filter((order) => order.status === "PENDING"),
@@ -484,6 +516,61 @@ export default function DriverPortal() {
     await loadAll(notification.orderCode);
   }
 
+  async function handleDriverStatusChange(nextStatus) {
+    setLoading(true);
+    try {
+      const updated = await updateDriverStatus(nextStatus);
+      setProfile((current) => ({ ...current, ...updated }));
+      setSavedProfile((current) => ({ ...current, ...updated }));
+      setAuthUser(updated);
+      await loadAll(selectedOrderCode);
+      toast.success(
+        updated.driverStatus === "BUSY"
+          ? "Tài xế đang giao các đơn đã nhận."
+          : updated.driverStatus === "ONLINE"
+            ? "Đã bật hoạt động."
+            : "Đã chuyển sang OFFLINE.",
+      );
+    } catch (actionError) {
+      toast.error(actionError.message || "Không thể thay đổi trạng thái.");
+      setError(actionError.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleAutoAcceptChange(nextValue) {
+    setLoading(true);
+    try {
+      const updated = await updateAutoAccept(nextValue);
+      setProfile((current) => ({ ...current, ...updated }));
+      setSavedProfile((current) => ({ ...current, ...updated }));
+      setAuthUser(updated);
+      await loadAll(selectedOrderCode);
+      toast.success(nextValue
+        ? "Đã bật tự động nhận đơn."
+        : "Đã tắt tự động nhận đơn.");
+    } catch (actionError) {
+      toast.error(actionError.message || "Không thể thay đổi chế độ nhận đơn.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleAcceptOrder(orderId) {
+    setLoading(true);
+    try {
+      await acceptAvailableOrder(orderId);
+      toast.success("Nhận đơn thành công.");
+      await loadAll();
+    } catch (actionError) {
+      toast.error(actionError.message || "Không thể nhận đơn.");
+      setError(actionError.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function handleSaveProfile(event) {
     event.preventDefault();
     setSavingProfile(true);
@@ -567,16 +654,30 @@ export default function DriverPortal() {
               <div>
                 <p className="text-sm font-bold">{profile.displayName}</p>
                 <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                  Tài xế{" "}
-                  <span className="h-1.5 w-1.5 rounded-full bg-primary" /> Đang
-                  hoạt động
+                  Tài xế
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      isDriverActive ? "bg-green-500" : "bg-gray-400"
+                    }`}
+                  />
+                  {driverStatusLabel}
                 </p>
               </div>
             </button>
             <div className="flex items-center gap-2 sm:gap-4">
-              <p className="max-w-40 truncate text-sm font-semibold lg:hidden">
-                {profile.displayName}
-              </p>
+              <div className="flex min-w-0 flex-col lg:hidden">
+                <p className="max-w-40 truncate text-sm font-semibold">
+                  {profile.displayName}
+                </p>
+                <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      isDriverActive ? "bg-green-500" : "bg-gray-400"
+                    }`}
+                  />
+                  {driverStatusLabel}
+                </p>
+              </div>
               <button
                 type="button"
                 aria-label="Làm mới dữ liệu"
@@ -735,20 +836,81 @@ export default function DriverPortal() {
 
             {activeTab === "ACTIVE" && (
               <>
+                <section className="grid gap-3 md:grid-cols-2">
+                  <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+                    <div className="flex items-center justify-between gap-4">
+                      <div>
+                        <p className="text-sm font-bold">Trạng thái hoạt động</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {driverStatusLabel}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={loading || !profile.driverStatus}
+                        onClick={() =>
+                          handleDriverStatusChange(
+                            profile.driverStatus === "OFFLINE" ? "ONLINE" : "OFFLINE",
+                          )
+                        }
+                        className={`relative h-7 w-12 rounded-full transition ${
+                          isDriverActive ? "bg-green-600" : "bg-gray-300"
+                        }`}
+                        aria-label="Bật hoặc tắt hoạt động"
+                      >
+                        <span
+                          className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition ${
+                            isDriverActive ? "left-6" : "left-1"
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+                    <div className="flex items-center justify-between gap-4">
+                      <div>
+                        <p className="text-sm font-bold">Tự động nhận đơn</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {profile.driverStatus === "OFFLINE"
+                            ? "Bạn cần bật trạng thái hoạt động trước"
+                            : profile.autoAcceptOrders
+                              ? "Bật: hệ thống tự phân công đơn phù hợp"
+                              : "Tắt: bạn chủ động nhận đơn trong danh sách"}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={
+                          loading ||
+                          profile.driverStatus === "OFFLINE" ||
+                          !profile.driverStatus
+                        }
+                        onClick={() => handleAutoAcceptChange(!profile.autoAcceptOrders)}
+                        className={`relative h-7 w-12 rounded-full transition ${
+                          profile.autoAcceptOrders ? "bg-primary" : "bg-gray-300"
+                        }`}
+                        aria-label="Bật hoặc tắt tự động nhận đơn"
+                      >
+                        <span
+                          className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition ${
+                            profile.autoAcceptOrders ? "left-6" : "left-1"
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  </div>
+                </section>
+
                 <section className="grid gap-3 sm:grid-cols-3">
                   <StatCard
                     icon={ClipboardList}
-                    label="Đơn hôm nay"
-                    value={assignments.length}
+                    label="Đơn chờ giao"
+                    value={driverQueue.waiting?.length || 0}
                   />
                   <StatCard
                     icon={Truck}
                     label="Đang giao"
-                    value={
-                      activeOrders.filter((order) =>
-                        ["PICKED_UP", "DELIVERING"].includes(order.status),
-                      ).length
-                    }
+                    value={driverQueue.current ? 1 : 0}
                     tone="blue"
                   />
                   <StatCard
@@ -761,6 +923,48 @@ export default function DriverPortal() {
                     }
                   />
                 </section>
+
+                {profile.driverStatus !== "OFFLINE" && !profile.autoAcceptOrders && (
+                  <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+                    <div className="mb-3">
+                      <h2 className="text-lg font-bold">Đơn khả dụng</h2>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Đơn READY_FOR_PICKUP chưa có tài xế nhận
+                      </p>
+                    </div>
+                    {availableOrders.length === 0 ? (
+                      <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+                        Hiện chưa có đơn phù hợp.
+                      </p>
+                    ) : (
+                      <div className="grid gap-3 lg:grid-cols-2">
+                        {availableOrders.map((order) => (
+                          <article key={order.orderId} className="rounded-xl border border-border p-4">
+                            <div className="flex items-start justify-between gap-3">
+                              <div>
+                                <p className="font-bold">{order.orderCode}</p>
+                                <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                                  {order.dropoffAddress}
+                                </p>
+                              </div>
+                              <p className="text-sm font-bold text-primary">
+                                {formatMoney(order.codAmount)}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={loading || (driverQueue.activeCount || 0) >= 3}
+                              onClick={() => handleAcceptOrder(order.orderId)}
+                              className="mt-3 w-full rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50"
+                            >
+                              Nhận đơn
+                            </button>
+                          </article>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                )}
 
                 <section className="grid items-start gap-5 xl:grid-cols-[minmax(340px,0.9fr)_minmax(0,1.35fr)]">
                   <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
